@@ -1,3 +1,7 @@
+{{-- Admin links and layout unless a class teacher's (App\Support\ResultDetailsRoutes). --}}
+@php
+    $rt ??= \App\Support\ResultDetailsRoutes::admin();
+@endphp
 {{-- Send on WhatsApp, one parent after another, from the School Admin's own
      phone. Each "Open WhatsApp" posts to details.whatsapp in a new tab, which
      marks the message sent and opens WhatsApp at that parent's chat with the
@@ -6,7 +10,7 @@
     $rowsJson = json_encode($rows, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
 @endphp
 
-<x-dashboard-layout page-title="Send on WhatsApp" page-subtitle="{{ $title ?? 'Result details to parents, one after another, from your phone.' }}">
+<x-dynamic-component :component="$rt->layout()" page-title="Send on WhatsApp" page-subtitle="{{ $title ?? 'Result details to parents, one after another, from your phone.' }}">
     <div class="mx-auto max-w-2xl space-y-5"
          x-data="{
             rows: {{ $rowsJson }},
@@ -29,7 +33,7 @@
          }">
 
         <div class="flex flex-wrap justify-end gap-2">
-            <a href="{{ route('result-pins.details.history', array_filter(['batch' => $batch])) }}" class="btn inline-flex items-center gap-2 rounded-[8px] border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-900 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-100 dark:hover:bg-gray-700">
+            <a href="{{ $rt->url('history', array_filter(['batch' => $batch])) }}" class="btn inline-flex items-center gap-2 rounded-[8px] border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-900 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-100 dark:hover:bg-gray-700">
                 <i class="fa-solid fa-chevron-left text-[12px]" aria-hidden="true"></i> Sending history
             </a>
         </div>
@@ -112,4 +116,4 @@
             </div>
         @endif
     </div>
-</x-dashboard-layout>
+</x-dynamic-component>

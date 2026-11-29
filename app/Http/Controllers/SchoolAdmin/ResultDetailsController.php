@@ -14,12 +14,16 @@ use App\Models\ResultCheckingPin;
 use App\Models\ResultDetailDelivery;
 use App\Models\ResultTokenBatch;
 use App\Models\School;
+use App\Models\Staff;
 use App\Models\Student;
+use App\Models\User;
 use App\Services\ExaminationResultCalculator;
 use App\Services\ResultDetails\ResultDetailsSender;
 use App\Services\ResultRepository;
 use App\Services\WhatsApp\WhatsAppGateway;
+use App\Support\ResultDetailsRoutes;
 use App\Support\WhatsAppNumber;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -52,14 +56,64 @@ class ResultDetailsController extends Controller
 
     private const MAX = 3000;
 
-    public function __construct(private readonly ResultDetailsSender $sender) {}
+    public function __construct(protected readonly ResultDetailsSender $sender) {}
+
+    // -------------------------------------------------------------------------
+    // Who is acting, and what they may see. The School Admin: their whole
+    // school. A class teacher (Staff\ResultDetailsController): their own
+    // class only, in the staff portal.
+    // -------------------------------------------------------------------------
+
+    protected function school(Request $request): School
+    {
+        return $request->user()->school;
+    }
+
+    protected function actor(Request $request): User|Staff
+    {
+        return $request->user();
+    }
+
+    /** For the audit log; null names the signed-in School Admin. */
+    protected function actorName(Request $request): ?string
+    {
+        return null;
+    }
+
+    protected function routes(Request $request): ResultDetailsRoutes
+    {
+        return ResultDetailsRoutes::admin();
+    }
+
+    /** Messages this person may see: all of the school's, for the School Admin. */
+    protected function scopeDeliveries(Builder $query, Request $request): Builder
+    {
+        return $query;
+    }
+
+    /** Tokens this person may send: all of the school's, for the School Admin. */
+    protected function scopeTokens(Builder $query, Request $request): Builder
+    {
+        return $query;
+    }
+
+    /** Whether this person may send for this examination's class. */
+    protected function allowsExamination(Examination $examination, Request $request): bool
+    {
+        return true;
+    }
+
+    protected function authorizeDelivery(ResultDetailDelivery $delivery, Request $request): void
+    {
+        $this->authorizeSchoolOwnership($delivery);
+    }
 
     /**
      * The confirmation summary before a bulk send.
      */
     public function preview(Request $request): View|RedirectResponse
     {
-        $school = $request->user()->school;
+        $school = $this->school($request);
         $channels = $this->channels($request);
         $selection = $this->select($request, $school);
 
@@ -79,8 +133,9 @@ class ResultDetailsController extends Controller
             'toIssue' => $selection['toIssue'],
             'unusable' => $selection['unusable'],
             'inputs' => $this->carried($request),
-            'whatsAppReady' => app(WhatsAppGateway::class)->forSchool($request->user()->school)->isConfigured(),
+            'whatsAppReady' => app(WhatsAppGateway::class)->forSchool($school)->isConfigured(),
             'back' => url()->previous(),
+            'rt' => $this->routes($request),
         ]);
     }
 
@@ -129,7 +184,7 @@ class ResultDetailsController extends Controller
      */
     public function sendOnWhatsApp(Request $request, ResultDetailDelivery $delivery): RedirectResponse
     {
-        $this->authorizeSchoolOwnership($delivery);
+        $this->authorizeDelivery($delivery, $request);
 
         $whatsApp = $this->sender->whatsAppLink($delivery);
 
@@ -147,7 +202,7 @@ class ResultDetailsController extends Controller
      */
     public function send(Request $request): RedirectResponse
     {
-        $school = $request->user()->school;
+        $school = $this->school($request);
         $channels = $this->channels($request);
         $selection = $this->select($request, $school);
 
@@ -155,7 +210,7 @@ class ResultDetailsController extends Controller
             return back()->withErrors(['send' => $this->nothingToSend($selection)]);
         }
 
-        $batch = $this->sender->queue($school, $selection['ready'], $channels, $request->user());
+        $batch = $this->sender->queue($school, $selection['ready'], $channels, $this->actor($request));
 
         $students = $selection['ready']->count();
         $via = collect($channels)->map->label()->join(' and ');
@@ -164,6 +219,7 @@ class ResultDetailsController extends Controller
             'result-details.sent',
             "Sent result details (result link, token, admission number) for {$students} student(s) to their parents/guardians by {$via}.",
             $school,
+            $this->actorName($request),
         );
 
         $status = "Sending result details for {$students} student(s) by {$via}. The status of each message is below.";
@@ -178,13 +234,13 @@ class ResultDetailsController extends Controller
         // only channel, else a button on the history (emails go anyway).
         if (in_array(ResultDeliveryChannel::WhatsApp, $channels, true) && ! app(WhatsAppGateway::class)->forSchool($school)->isConfigured()) {
             if (count($channels) === 1) {
-                return redirect()->route('result-pins.details.whatsapp-queue', ['batch' => $batch]);
+                return redirect()->to($this->routes($request)->url('whatsapp-queue', ['batch' => $batch]));
             }
 
             $status .= ' Emails go automatically. For WhatsApp, tap Send to all on WhatsApp.';
         }
 
-        return redirect()->route('result-pins.details.history', ['batch' => $batch])->with('status', $status);
+        return redirect()->to($this->routes($request)->url('history', ['batch' => $batch]))->with('status', $status);
     }
 
     /**
@@ -195,10 +251,11 @@ class ResultDetailsController extends Controller
      */
     public function whatsAppQueue(Request $request): View
     {
-        $school = $request->user()->school;
+        $school = $this->school($request);
         $batch = $request->string('batch')->toString() ?: null;
+        $rt = $this->routes($request);
 
-        $deliveries = ResultDetailDelivery::query()
+        $deliveries = $this->scopeDeliveries(ResultDetailDelivery::query(), $request)
             ->forSchool($school)
             ->where('channel', ResultDeliveryChannel::WhatsApp)
             ->whereNotNull('recipient')
@@ -209,12 +266,12 @@ class ResultDetailsController extends Controller
             ->limit(500)
             ->get();
 
-        $rows = $deliveries->map(function (ResultDetailDelivery $delivery) {
+        $rows = $deliveries->map(function (ResultDetailDelivery $delivery) use ($rt) {
             $done = $delivery->status->wentOut();
 
             return [
                 'id' => $delivery->uuid,
-                'action' => route('result-pins.details.whatsapp', $delivery),
+                'action' => $rt->url('whatsapp', $delivery),
                 'parent' => (string) ($delivery->recipient_name ?: 'Parent/Guardian'),
                 'student' => (string) ($delivery->student?->fullName() ?? 'Removed student'),
                 'admission' => (string) ($delivery->student?->admission_number ?? ''),
@@ -230,6 +287,7 @@ class ResultDetailsController extends Controller
             'rows' => $rows,
             'batch' => $batch,
             'title' => $exam ? "{$exam->class_name} · {$exam->term->label()} {$exam->session}" : null,
+            'rt' => $rt,
         ]);
     }
 
@@ -238,7 +296,7 @@ class ResultDetailsController extends Controller
      */
     public function history(Request $request): View
     {
-        $school = $request->user()->school;
+        $school = $this->school($request);
 
         // Anything a missing queue worker left waiting goes now.
         $this->sender->catchUp($school);
@@ -250,7 +308,7 @@ class ResultDetailsController extends Controller
             'search' => trim($request->string('search')->toString()) ?: null,
         ];
 
-        $query = ResultDetailDelivery::query()
+        $query = $this->scopeDeliveries(ResultDetailDelivery::query(), $request)
             ->forSchool($school)
             ->when($filters['batch'], fn ($q, $batch) => $q->where('batch', $batch))
             ->when($filters['status'], fn ($q, $status) => $q->where('status', $status))
@@ -265,7 +323,7 @@ class ResultDetailsController extends Controller
         // Why the ones that did not go did not: grouped, largest first, each
         // with what to do about it. Missing contacts group by channel (their
         // wording names each pupil's own bad number); failures by reason.
-        $notSent = ResultDetailDelivery::query()
+        $notSent = $this->scopeDeliveries(ResultDetailDelivery::query(), $request)
             ->forSchool($school)
             ->when($filters['batch'], fn ($q, $batch) => $q->where('batch', $batch))
             ->when($filters['channel'], fn ($q, $channel) => $q->where('channel', $channel))
@@ -306,7 +364,7 @@ class ResultDetailsController extends Controller
             ->values();
 
         // WhatsApp messages still to go, for "Send to all on WhatsApp".
-        $whatsAppToSend = ResultDetailDelivery::query()
+        $whatsAppToSend = $this->scopeDeliveries(ResultDetailDelivery::query(), $request)
             ->forSchool($school)
             ->when($filters['batch'], fn ($q, $batch) => $q->where('batch', $batch))
             ->where('channel', ResultDeliveryChannel::WhatsApp)
@@ -315,14 +373,15 @@ class ResultDetailsController extends Controller
             ->count();
 
         return view('school-admin.result-details.history', [
-            'deliveries' => $query->with(['student', 'examination', 'sender'])->latest('id')->paginate(30)->withQueryString(),
+            'deliveries' => $query->with(['student', 'examination', 'sender', 'staffSender'])->latest('id')->paginate(30)->withQueryString(),
             'counts' => collect(ResultDeliveryStatus::cases())->mapWithKeys(fn ($s) => [$s->value => (int) ($counts[$s->value] ?? 0)]),
             'filters' => $filters,
             'statuses' => ResultDeliveryStatus::cases(),
             'channels' => ResultDeliveryChannel::cases(),
-            'whatsAppReady' => app(WhatsAppGateway::class)->forSchool($request->user()->school)->isConfigured(),
+            'whatsAppReady' => app(WhatsAppGateway::class)->forSchool($school)->isConfigured(),
             'whatsAppToSend' => $whatsAppToSend,
             'reasons' => $reasons,
+            'rt' => $this->routes($request),
         ]);
     }
 
@@ -332,7 +391,7 @@ class ResultDetailsController extends Controller
      */
     public function retry(Request $request): RedirectResponse
     {
-        $school = $request->user()->school;
+        $school = $this->school($request);
 
         $validated = $request->validate([
             'batch' => ['nullable', 'uuid'],
@@ -342,7 +401,7 @@ class ResultDetailsController extends Controller
 
         abort_if(blank($validated['batch'] ?? null) && blank($validated['deliveries'] ?? null), 422, 'Choose what to retry.');
 
-        $rows = ResultDetailDelivery::query()
+        $rows = $this->scopeDeliveries(ResultDetailDelivery::query(), $request)
             ->forSchool($school)
             ->whereIn('status', [ResultDeliveryStatus::Failed, ResultDeliveryStatus::MissingContact, ResultDeliveryStatus::ToSend])
             ->when($validated['batch'] ?? null, fn ($q, $batch) => $q->where('batch', $batch))
@@ -397,15 +456,18 @@ class ResultDetailsController extends Controller
             'all' => ['nullable', 'boolean'],
         ]);
 
-        $tokens = ResultCheckingPin::query()->forSchool($school)->with(['boundStudent.school', 'examination']);
+        $tokens = $this->scopeTokens(ResultCheckingPin::query(), $request)->forSchool($school)->with(['boundStudent.school', 'examination']);
 
         // From the Results page: students of one examination.
         if (filled($validated['examination'] ?? null)) {
             $examination = Examination::query()->where('school_id', $school->id)->where('uuid', $validated['examination'])->firstOrFail();
+            abort_unless($this->allowsExamination($examination, $request), 403, 'That class is not yours.');
 
+            // Only pupils of this examination's class: a pupil of another
+            // class, ticked or posted, has no result here to send.
             $students = $request->boolean('all')
                 ? ExaminationResultCalculator::rosterFor($examination)
-                : $school->students()->whereIn('uuid', $validated['students'] ?? [])->get();
+                : $school->students()->where('class_name', $examination->class_name)->whereIn('uuid', $validated['students'] ?? [])->get();
 
             if ($students->isEmpty()) {
                 throw ValidationException::withMessages(['send' => 'Select at least one student.']);

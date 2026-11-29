@@ -8,6 +8,7 @@ use App\Models\ResultCheckingPin;
 use App\Models\ResultTokenBatch;
 use App\Models\School;
 use App\Models\Setting;
+use App\Models\Staff;
 use App\Models\Student;
 use App\Models\User;
 use Carbon\CarbonInterface;
@@ -58,7 +59,7 @@ class ResultTokenIssuer
         School $school,
         Student $student,
         Examination $examination,
-        User $issuedBy,
+        User|Staff $issuedBy,
         ?int $maxUses = null,
         ?ResultTokenBatch $batch = null,
     ): array {
@@ -87,7 +88,9 @@ class ResultTokenIssuer
                 'status' => ResultCheckingPinStatus::Active,
                 'max_uses' => $maxUses ?? $this->defaultMaxUses(),
                 'uses_count' => 0,
-                'generated_by' => $issuedBy->id,
+                // Who made it: the School Admin, or a class teacher.
+                'generated_by' => $issuedBy instanceof User ? $issuedBy->id : null,
+                'generated_by_staff_id' => $issuedBy instanceof Staff ? $issuedBy->id : null,
                 'issued_at' => now(),
                 'expires_at' => $this->defaultExpiresAt(),
             ]);
@@ -109,7 +112,7 @@ class ResultTokenIssuer
     public function issueForExamination(
         School $school,
         Examination $examination,
-        User $issuedBy,
+        User|Staff $issuedBy,
         ?int $maxUses = null,
     ): Collection {
         if ($examination->school_id !== $school->id) {
@@ -144,7 +147,7 @@ class ResultTokenIssuer
      *
      * @return array{token: ResultCheckingPin, plain: string}
      */
-    public function reissue(ResultCheckingPin $token, User $issuedBy): array
+    public function reissue(ResultCheckingPin $token, User|Staff $issuedBy): array
     {
         if (! $token->isIssued()) {
             throw new LogicException('An unissued token has nothing to reissue against.');

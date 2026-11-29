@@ -12,6 +12,7 @@ use App\Services\ExaminationResultCalculator;
 use App\Services\ResultDetails\GuardianContacts;
 use App\Services\ResultDetails\ResultDetailsSender;
 use App\Services\WhatsApp\WhatsAppGateway;
+use App\Support\ResultDetailsRoutes;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -33,25 +34,35 @@ use Illuminate\View\View;
 class ResultBroadcastController extends Controller
 {
     public function __construct(
-        private readonly GuardianContacts $contacts,
-        private readonly WhatsAppGateway $whatsApp,
-        private readonly ResultDetailsSender $sender,
+        protected readonly GuardianContacts $contacts,
+        protected readonly WhatsAppGateway $whatsApp,
+        protected readonly ResultDetailsSender $sender,
     ) {}
 
     public function show(Request $request, string $examination): View
+    {
+        $school = $request->user()->school;
+
+        return $this->page($request, $school, Examination::query()->where('school_id', $school->id)->where('uuid', $examination)->firstOrFail(), ResultDetailsRoutes::admin());
+    }
+
+    /**
+     * The page, for the School Admin or (Staff\ResultBroadcastController) a
+     * class teacher, whose caller has already checked the class is theirs.
+     */
+    protected function page(Request $request, School $school, Examination $exam, ResultDetailsRoutes $rt): View
     {
         $validated = $request->validate([
             'students' => ['nullable', 'array', 'max:500'],
             'students.*' => ['uuid'],
         ]);
 
-        $school = $request->user()->school;
-        $exam = Examination::query()->where('school_id', $school->id)->where('uuid', $examination)->firstOrFail();
+        abort_unless($exam->school_id === $school->id, 404);
 
         $chosen = $validated['students'] ?? [];
         $students = $chosen === []
             ? ExaminationResultCalculator::rosterFor($exam)
-            : $school->students()->whereIn('uuid', $chosen)->orderBy('first_name')->get();
+            : $school->students()->where('class_name', $exam->class_name)->whereIn('uuid', $chosen)->orderBy('first_name')->get();
 
         // Only tokens the School Admin generated: nothing is made here.
         $tokens = $this->sender->tokensForResult($school, $exam, $students);
@@ -75,6 +86,7 @@ class ResultBroadcastController extends Controller
             'automatic' => $this->whatsApp->forSchool($school)->isConfigured(),
             'resultLinkLive' => $school->resultLinkIsLive(),
             'sample' => $this->sample($school, $exam, $reachable->first() ?? $students->first()),
+            'rt' => $rt,
         ]);
     }
 

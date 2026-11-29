@@ -35,6 +35,7 @@ class ResultDetailDelivery extends Model
         'provider_message_id',
         'attempts',
         'sent_by',
+        'sent_by_staff_id',
         'sent_at',
         'delivered_at',
     ];
@@ -83,6 +84,18 @@ class ResultDetailDelivery extends Model
     public function sender(): BelongsTo
     {
         return $this->belongsTo(User::class, 'sent_by');
+    }
+
+    /** The class teacher who sent it, when one did (not the School Admin). */
+    public function staffSender(): BelongsTo
+    {
+        return $this->belongsTo(Staff::class, 'sent_by_staff_id');
+    }
+
+    /** Whoever sent it: the School Admin, or a class teacher. */
+    public function senderName(): ?string
+    {
+        return $this->sender?->name ?? ($this->staffSender ? $this->staffSender->fullName().' (class teacher)' : null);
     }
 
     /**

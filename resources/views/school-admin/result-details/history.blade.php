@@ -1,9 +1,13 @@
+{{-- Admin links and layout unless a class teacher's (App\Support\ResultDetailsRoutes). --}}
+@php
+    $rt ??= \App\Support\ResultDetailsRoutes::admin();
+@endphp
 @php
     $pendingOnPage = $deliveries->getCollection()->contains(fn ($d) => $d->status === \App\Enums\ResultDeliveryStatus::Pending);
     $retryable = $counts['failed'] + $counts['missing_contact'];
 @endphp
 
-<x-dashboard-layout page-title="Result Details Sending History" page-subtitle="Every result link, token and admission number sent to parents and guardians, and what happened to it.">
+<x-dynamic-component :component="$rt->layout()" page-title="Result Details Sending History" page-subtitle="Every result link, token and admission number sent to parents and guardians, and what happened to it.">
     {{-- While anything on the page is still being sent, look again every few
          seconds so the statuses move on their own. --}}
     @if ($pendingOnPage)
@@ -12,10 +16,10 @@
 
     <div class="space-y-6" x-data="{ selected: [] }">
         <div class="flex flex-wrap justify-end gap-2">
-            <a href="{{ route('result-pins.index') }}" class="btn inline-flex items-center gap-2 rounded-[8px] border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-900 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-100 dark:hover:bg-gray-700">
+            <a href="{{ $rt->url('tokens') }}" class="btn inline-flex items-center gap-2 rounded-[8px] border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-900 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-100 dark:hover:bg-gray-700">
                 <i class="fa-solid fa-chevron-left text-[12px]"></i> Exam Tokens
             </a>
-            <a href="{{ route('results.index') }}" class="btn inline-flex items-center gap-2 rounded-[8px] border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-900 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-100 dark:hover:bg-gray-700">
+            <a href="{{ $rt->url('results') }}" class="btn inline-flex items-center gap-2 rounded-[8px] border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-900 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-100 dark:hover:bg-gray-700">
                 <i class="fa-solid fa-square-poll-vertical text-[12px]"></i> Results
             </a>
         </div>
@@ -39,7 +43,7 @@
                     <strong>{{ $whatsAppToSend }} WhatsApp {{ $whatsAppToSend === 1 ? 'message' : 'messages' }}</strong> to send from your phone.
                     WhatsApp opens at each parent's chat with their child's name, class, admission number, token and link already typed; press send, come back, and the next parent is ready.
                 </p>
-                <a href="{{ route('result-pins.details.whatsapp-queue', array_filter(['batch' => $filters['batch']])) }}" class="btn inline-flex shrink-0 items-center justify-center gap-2 rounded-[8px] bg-[#25D366] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#1ebe5b]">
+                <a href="{{ $rt->url('whatsapp-queue', array_filter(['batch' => $filters['batch']])) }}" class="btn inline-flex shrink-0 items-center justify-center gap-2 rounded-[8px] bg-[#25D366] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#1ebe5b]">
                     <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Send to all on WhatsApp
                 </a>
             </div>
@@ -59,7 +63,7 @@
         </div>
 
         <div class="rounded-[10px] border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
-            <form method="GET" action="{{ route('result-pins.details.history') }}" class="grid gap-3 border-b border-gray-100 p-5 dark:border-gray-700 sm:grid-cols-4">
+            <form method="GET" action="{{ $rt->url('history') }}" class="grid gap-3 border-b border-gray-100 p-5 dark:border-gray-700 sm:grid-cols-4">
                 @if ($filters['batch'])
                     <input type="hidden" name="batch" value="{{ $filters['batch'] }}">
                 @endif
@@ -79,7 +83,7 @@
                 <div class="flex items-end gap-2">
                     <button type="submit" class="btn rounded-[8px] bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700"><i class="fa-solid fa-filter btn-icon" aria-hidden="true"></i> Filter</button>
                     @if ($filters['batch'] || $filters['status'] || $filters['channel'] || $filters['search'])
-                        <a href="{{ route('result-pins.details.history') }}" class="btn rounded-[8px] border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 dark:border-gray-600 dark:text-gray-200">Show all</a>
+                        <a href="{{ $rt->url('history') }}" class="btn rounded-[8px] border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 dark:border-gray-600 dark:text-gray-200">Show all</a>
                     @endif
                 </div>
             </form>
@@ -88,7 +92,7 @@
                 <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 bg-gray-50 px-5 py-3 text-sm dark:border-gray-700 dark:bg-gray-900/40">
                     <span class="font-semibold text-gray-700 dark:text-gray-200">Showing one send.</span>
                     @if ($retryable > 0)
-                        <form method="POST" action="{{ route('result-pins.details.retry') }}">
+                        <form method="POST" action="{{ $rt->url('retry') }}">
                             @csrf
                             <input type="hidden" name="batch" value="{{ $filters['batch'] }}">
                             <button type="submit" class="btn rounded-[8px] bg-amber-500 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-600">
@@ -128,7 +132,7 @@
                  be ticked, so nothing already sent goes twice. --}}
             <div x-show="selected.length" x-cloak class="flex flex-wrap items-center justify-between gap-3 border-b border-amber-200 bg-amber-50 px-5 py-3 dark:border-amber-900/50 dark:bg-amber-900/20">
                 <span class="text-sm font-semibold text-amber-800 dark:text-amber-300"><span x-text="selected.length"></span> selected</span>
-                <form method="POST" action="{{ route('result-pins.details.retry') }}">
+                <form method="POST" action="{{ $rt->url('retry') }}">
                     @csrf
                     <template x-for="id in selected" :key="id"><input type="hidden" name="deliveries[]" :value="id"></template>
                     <button type="submit" class="btn rounded-[8px] bg-amber-500 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-600">
@@ -161,8 +165,8 @@
                                 </td>
                                 <td class="whitespace-nowrap px-3 py-2.5 text-xs text-gray-600 dark:text-gray-300">
                                     {{ ($delivery->sent_at ?? $delivery->created_at)->format('j M Y, g:i a') }}
-                                    @if ($delivery->sender)
-                                        <small class="block text-gray-400">by {{ $delivery->sender->name }}</small>
+                                    @if ($delivery->senderName())
+                                        <small class="block text-gray-700 dark:text-gray-300">by {{ $delivery->senderName() }}</small>
                                     @endif
                                 </td>
                                 <td class="px-3 py-2.5">
@@ -203,7 +207,7 @@
                                          message already typed, for when it could not go
                                          automatically (WhatsApp not set up on the server). --}}
                                     @if ($delivery->channel === \App\Enums\ResultDeliveryChannel::WhatsApp && $delivery->recipient && ! in_array($delivery->status, [\App\Enums\ResultDeliveryStatus::Sent, \App\Enums\ResultDeliveryStatus::Delivered], true))
-                                        <form method="POST" action="{{ route('result-pins.details.whatsapp', $delivery) }}" target="_blank" class="mb-1 inline-block" x-on:submit="setTimeout(() => window.location.reload(), 1500)">
+                                        <form method="POST" action="{{ $rt->url('whatsapp', $delivery) }}" target="_blank" class="mb-1 inline-block" x-on:submit="setTimeout(() => window.location.reload(), 1500)">
                                             @csrf
                                             <button type="submit" class="btn inline-flex items-center gap-1.5 rounded-[8px] bg-[#25D366] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#1ebe5b]">
                                                 <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Send on WhatsApp
@@ -212,12 +216,12 @@
                                     @endif
                                     {{-- No contact: add it on the pupil's record, then retry. --}}
                                     @if ($delivery->status === \App\Enums\ResultDeliveryStatus::MissingContact && $delivery->student)
-                                        <a href="{{ route('students.show', $delivery->student) }}" class="btn mb-1 inline-flex items-center gap-1.5 rounded-[8px] border border-gray-300 px-2.5 py-1.5 text-xs font-semibold text-gray-800 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-100 dark:hover:bg-gray-700">
+                                        <a href="{{ $rt->url('student', $delivery->student) }}" class="btn mb-1 inline-flex items-center gap-1.5 rounded-[8px] border border-gray-300 px-2.5 py-1.5 text-xs font-semibold text-gray-800 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-100 dark:hover:bg-gray-700">
                                             <i class="fa-solid fa-user-pen" aria-hidden="true"></i> Add contact
                                         </a>
                                     @endif
                                     @if ($delivery->status->isRetryable())
-                                        <form method="POST" action="{{ route('result-pins.details.retry') }}" class="inline-block">
+                                        <form method="POST" action="{{ $rt->url('retry') }}" class="inline-block">
                                             @csrf
                                             <input type="hidden" name="deliveries[]" value="{{ $delivery->uuid }}">
                                             <button type="submit" class="icon-btn icon-btn--warn" data-tooltip="Retry" aria-label="Retry this message"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i></button>
@@ -239,4 +243,4 @@
             @endif
         </div>
     </div>
-</x-dashboard-layout>
+</x-dynamic-component>

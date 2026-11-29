@@ -77,6 +77,7 @@ class ResultCheckingPin extends Model
         'uses_count',
         'bound_student_id',
         'generated_by',
+        'generated_by_staff_id',
         'issued_at',
         'expires_at',
         'last_accessed_at',
@@ -158,6 +159,12 @@ class ResultCheckingPin extends Model
     public function generatedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'generated_by');
+    }
+
+    /** The class teacher who generated it, when one did (not the School Admin). */
+    public function generatedByStaff(): BelongsTo
+    {
+        return $this->belongsTo(Staff::class, 'generated_by_staff_id');
     }
 
     /**

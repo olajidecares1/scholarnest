@@ -16,7 +16,10 @@ use App\Http\Controllers\Staff\IdCardController as StaffIdCardController;
 use App\Http\Controllers\Staff\PortalLockedController as StaffPortalLockedController;
 use App\Http\Controllers\Staff\ProfileChangeRequestController as StaffProfileChangeRequestController;
 use App\Http\Controllers\Staff\ProfileController as StaffProfileController;
+use App\Http\Controllers\Staff\ResultBroadcastController as StaffResultBroadcastController;
 use App\Http\Controllers\Staff\ResultController as StaffResultController;
+use App\Http\Controllers\Staff\ResultDetailsController as StaffResultDetailsController;
+use App\Http\Controllers\Staff\ResultTokenController as StaffResultTokenController;
 use App\Http\Controllers\Staff\SettingsController as StaffSettingsController;
 use App\Http\Controllers\Staff\SignatureController as StaffSignatureController;
 use App\Http\Controllers\Staff\TermAttendanceController as StaffTermAttendanceController;
@@ -185,6 +188,29 @@ Route::prefix('p/{school:portal_key}/staff-portal')->name('staff.')->group(funct
             });
 
             // CBT is premium, for the same reason as ID cards above.
+            // Exam tokens for a class teacher's own class, when the School
+            // Admin allows it (Exam Tokens > Class teachers).
+            Route::middleware(['staff_is_teacher', 'class_teacher_tokens'])->name('tokens.')->prefix('exam-tokens')->group(function () {
+                Route::get('/', [StaffResultTokenController::class, 'index'])->name('index');
+                Route::post('/{examination}/generate', [StaffResultTokenController::class, 'generate'])->middleware('throttle:30,1')->name('generate');
+                Route::get('/{examination}/print', [StaffResultTokenController::class, 'print'])->middleware('throttle:30,1')->name('print');
+                Route::post('/token/{pin}/reissue', [StaffResultTokenController::class, 'reissue'])->middleware('throttle:60,1')->name('reissue');
+                Route::post('/token/{pin}/reveal', [StaffResultTokenController::class, 'reveal'])->middleware('throttle:60,1')->name('reveal');
+                Route::post('/token/{pin}/suspend', [StaffResultTokenController::class, 'suspend'])->name('suspend');
+                Route::post('/token/{pin}/revoke', [StaffResultTokenController::class, 'revoke'])->name('revoke');
+
+                // Sending to parents: the School Admin's, for this class only.
+                Route::name('details.')->prefix('send')->group(function () {
+                    Route::post('/preview', [StaffResultDetailsController::class, 'staffPreview'])->name('preview');
+                    Route::post('/', [StaffResultDetailsController::class, 'staffSend'])->middleware('throttle:30,1')->name('send');
+                    Route::get('/history', [StaffResultDetailsController::class, 'staffHistory'])->name('history');
+                    Route::post('/retry', [StaffResultDetailsController::class, 'staffRetry'])->middleware('throttle:30,1')->name('retry');
+                    Route::get('/whatsapp', [StaffResultDetailsController::class, 'staffWhatsAppQueue'])->name('whatsapp-queue');
+                    Route::post('/whatsapp/{delivery}', [StaffResultDetailsController::class, 'staffSendOnWhatsApp'])->middleware('throttle:120,1')->name('whatsapp');
+                    Route::get('/broadcast/{examination}', [StaffResultBroadcastController::class, 'staffShow'])->name('broadcast');
+                });
+            });
+
             Route::middleware(['staff_is_teacher', 'plan_feature:cbt'])->name('cbt.')->prefix('cbt')->group(function () {
                 Route::name('tests.')->prefix('tests')->group(function () {
                     Route::get('/', [StaffCbtTestController::class, 'index'])->name('index');

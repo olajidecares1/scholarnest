@@ -93,6 +93,7 @@ class School extends Model
         'school_code',
         'result_link_slug',
         'result_link_enabled',
+        'class_teacher_tokens',
         'auto_generate_admission_numbers',
         'next_admission_sequence',
         'auto_generate_staff_ids',
@@ -291,6 +292,7 @@ class School extends Model
     {
         return [
             'is_active' => 'boolean',
+            'class_teacher_tokens' => 'boolean',
             'whatsapp_verified_at' => 'datetime',
             'deactivated_at' => 'datetime',
             'automatic_grading' => 'boolean',

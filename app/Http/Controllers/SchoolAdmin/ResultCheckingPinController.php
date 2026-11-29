@@ -895,6 +895,29 @@ class ResultCheckingPinController extends Controller
     }
 
     /**
+     * Let class teachers manage exam tokens for their own class, in the staff
+     * portal, or stop them. Off for every school until its School Admin
+     * switches it on: generating, reissuing, revoking, printing and sending
+     * tokens to parents, each teacher for the class they are Class Teacher of
+     * and no other.
+     */
+    public function toggleClassTeachers(Request $request): RedirectResponse
+    {
+        $school = $request->user()->school;
+        $school->update(['class_teacher_tokens' => ! $school->class_teacher_tokens]);
+
+        AuditLog::record(
+            $school->class_teacher_tokens ? 'result-token.class-teachers-enabled' : 'result-token.class-teachers-disabled',
+            ($school->class_teacher_tokens ? 'Allowed' : 'Stopped').' class teachers managing exam tokens for their own class.',
+            $school,
+        );
+
+        return back()->with('status', $school->class_teacher_tokens
+            ? 'Class teachers can now manage exam tokens for their own class, under Exam Tokens in the staff portal.'
+            : 'Class teachers can no longer manage exam tokens. Tokens they already made keep working.');
+    }
+
+    /**
      * Release, or re-withhold, one student's results for one term.
      *
      * The school's own decision, and recorded as one: who released it, when,

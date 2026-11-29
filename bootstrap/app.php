@@ -6,6 +6,7 @@ use App\Http\Middleware\Api\EnsureApiAccountIsActive;
 use App\Http\Middleware\Api\EnsureApiActorIs;
 use App\Http\Middleware\CheckMaintenanceMode;
 use App\Http\Middleware\EnforceTenantHostBoundary;
+use App\Http\Middleware\EnsureClassTeacherTokens;
 use App\Http\Middleware\EnsureGuardianIsActive;
 use App\Http\Middleware\EnsureHasPermission;
 use App\Http\Middleware\EnsurePasswordHasBeenChanged;
@@ -93,6 +94,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'staff_is_teacher' => EnsureStaffIsTeacher::class,
             'portal_access' => EnsureSchoolHasPortalAccess::class,
             'result_pin_access' => EnsureSchoolHasResultPinAccess::class,
+            'class_teacher_tokens' => EnsureClassTeacherTokens::class,
 
             // Every plan restriction, by feature: plan_feature:cbt,
             // plan_feature:events, and so on. This replaced four separate

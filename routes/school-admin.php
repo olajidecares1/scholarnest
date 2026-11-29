@@ -399,6 +399,8 @@ Route::middleware('result_pin_access')->name('result-pins.')->group(function () 
     // hands to parents. Regenerating retires the old one for good.
     Route::post(R::uri('result-pins.link-regenerate'), [ResultCheckingPinController::class, 'regenerateLink'])->name('link.regenerate');
     Route::post(R::uri('result-pins.link-toggle'), [ResultCheckingPinController::class, 'toggleLink'])->name('link.toggle');
+    // Class teachers managing their own class's tokens: off until switched on here.
+    Route::post(R::uri('result-pins.class-teachers'), [ResultCheckingPinController::class, 'toggleClassTeachers'])->name('class-teachers.toggle');
 
     // Releasing a withheld result is the school's decision, taken per
     // student and per term, and recorded as a decision rather than

@@ -11,6 +11,7 @@ use App\Models\Examination;
 use App\Models\ResultCheckingPin;
 use App\Models\ResultDetailDelivery;
 use App\Models\School;
+use App\Models\Staff;
 use App\Models\Student;
 use App\Models\User;
 use App\Notifications\ResultDetailsNotification;
@@ -205,7 +206,7 @@ class ResultDetailsSender
      * @param  list<ResultDeliveryChannel>  $channels
      * @return string the batch id
      */
-    public function queue(School $school, Collection $tokens, array $channels, User $sentBy): string
+    public function queue(School $school, Collection $tokens, array $channels, User|Staff $sentBy): string
     {
         $batch = (string) Str::uuid();
 
@@ -221,7 +222,8 @@ class ResultDetailsSender
                     'result_checking_pin_id' => $token->id,
                     'examination_id' => $token->examination_id,
                     'channel' => $channel,
-                    'sent_by' => $sentBy->id,
+                    'sent_by' => $sentBy instanceof User ? $sentBy->id : null,
+                    'sent_by_staff_id' => $sentBy instanceof Staff ? $sentBy->id : null,
                 ];
 
                 if ($found[$channel->value] === []) {
@@ -548,7 +550,7 @@ class ResultDetailsSender
         return null;
     }
 
-    private function describe(?ResultTokenAccessOutcome $reason): string
+    public function describe(?ResultTokenAccessOutcome $reason): string
     {
         return match ($reason) {
             ResultTokenAccessOutcome::Revoked => 'revoked',

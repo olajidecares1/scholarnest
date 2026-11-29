@@ -91,6 +91,26 @@
             </div>
         </div>
 
+        {{-- Class teachers: may they manage their own class's tokens? --}}
+        <div class="flex flex-col gap-3 rounded-[10px] border border-gray-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center dark:border-gray-700 dark:bg-gray-800">
+            <div class="min-w-0 flex-1">
+                <p class="flex flex-wrap items-center gap-2 text-sm font-bold text-gray-900 dark:text-white">
+                    <i class="fa-solid fa-chalkboard-user text-primary-600" aria-hidden="true"></i> Class teachers
+                    <span class="rounded-full px-2 py-0.5 text-xs font-semibold {{ $school->class_teacher_tokens ? 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300' : 'bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-200' }}">{{ $school->class_teacher_tokens ? 'Allowed' : 'Off' }}</span>
+                </p>
+                <p class="mt-1 text-sm text-gray-700 dark:text-gray-200">
+                    Let each class teacher generate, reissue, revoke, print and send exam tokens to parents, for their own class only, from the staff portal.
+                </p>
+            </div>
+            <form method="POST" action="{{ route('result-pins.class-teachers.toggle') }}" class="shrink-0">
+                @csrf
+                <button type="submit" class="btn inline-flex items-center gap-2 rounded-[8px] px-4 py-2 text-sm font-semibold {{ $school->class_teacher_tokens ? 'border border-gray-300 text-gray-900 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-100 dark:hover:bg-gray-700' : 'bg-primary-600 text-white hover:bg-primary-700' }}">
+                    <i class="fa-solid {{ $school->class_teacher_tokens ? 'fa-toggle-on' : 'fa-toggle-off' }}" aria-hidden="true"></i>
+                    {{ $school->class_teacher_tokens ? 'Turn off' : 'Allow class teachers' }}
+                </button>
+            </form>
+        </div>
+
         {{-- Freshly issued tokens, shown once. After this page is left they can
              only be recovered one at a time through "Show token", which is
              audited, so this is the moment to print or copy them. --}}

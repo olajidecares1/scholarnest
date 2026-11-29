@@ -1,3 +1,7 @@
+{{-- Admin links and layout unless a class teacher's (App\Support\ResultDetailsRoutes). --}}
+@php
+    $rt ??= \App\Support\ResultDetailsRoutes::admin();
+@endphp
 @php
     $hidden = function (array $inputs): string {
         $html = '';
@@ -13,7 +17,7 @@
     $totalMessages = array_sum($summary['messages']);
 @endphp
 
-<x-dashboard-layout page-title="Send Result Details" page-subtitle="Check who will receive what before anything is sent.">
+<x-dynamic-component :component="$rt->layout()" page-title="Send Result Details" page-subtitle="Check who will receive what before anything is sent.">
     {{-- The confirmation summary. Nothing has been sent yet. --}}
     <div class="space-y-6">
         <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -67,7 +71,7 @@
             <div class="rounded-[10px] border border-red-200 bg-red-50 p-4 text-sm text-red-800 dark:border-red-900/50 dark:bg-red-900/20 dark:text-red-300">
                 <p class="font-semibold">Not included ({{ $unusable->count() }}): no exam token they can use.</p>
                 <small class="mt-1 block text-xs">{{ $unusable->map(fn ($u) => $u['name'].' ('.$u['reason'].')')->join(', ') }}</small>
-                <a href="{{ route('result-pins.index') }}" class="mt-2 inline-block text-xs font-semibold underline">Generate tokens under Exam Tokens</a>
+                <a href="{{ $rt->url('tokens') }}" class="mt-2 inline-block text-xs font-semibold underline">Generate tokens under Exam Tokens</a>
             </div>
         @endif
 
@@ -120,7 +124,7 @@
 
         <form
             method="POST"
-            action="{{ route('result-pins.details.send') }}"
+            action="{{ $rt->url('send') }}"
             class="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 flex flex-wrap items-center gap-3 rounded-[10px] border border-gray-200 bg-white/95 px-4 py-3 shadow-[0_-4px_16px_rgba(0,0,0,0.08)] backdrop-blur dark:border-gray-700 dark:bg-gray-800/95 lg:bottom-4"
             x-data
             x-on:submit="$el.querySelector('[type=submit]').disabled = true"
@@ -144,4 +148,4 @@
             </button>
         </form>
     </div>
-</x-dashboard-layout>
+</x-dynamic-component>

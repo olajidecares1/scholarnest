@@ -64,6 +64,7 @@ class SidebarMeta
         'staff.exams.index' => ['fa-solid fa-file-pen', 'Enter marks for your subjects'],
         'results.index' => ['fa-solid fa-square-poll-vertical', 'Report cards and remarks'],
         'staff.results.index' => ['fa-solid fa-square-poll-vertical', "Your class's report cards"],
+        'staff.tokens.index' => ['fa-solid fa-key', "Your class's exam tokens"],
         'student.results.index' => ['fa-solid fa-square-poll-vertical', 'Your results'],
         'guardian.children.results' => ['fa-solid fa-square-poll-vertical', "Your child's results"],
         'result-repository.index' => ['fa-solid fa-database', 'Results you have published'],

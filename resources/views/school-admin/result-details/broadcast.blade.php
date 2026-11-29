@@ -1,13 +1,17 @@
+{{-- Admin links and layout unless a class teacher's (App\Support\ResultDetailsRoutes). --}}
+@php
+    $rt ??= \App\Support\ResultDetailsRoutes::admin();
+@endphp
 {{-- WhatsApp broadcast of result details. See ResultBroadcastController. --}}
 @php
     $card = 'rounded-[10px] border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800';
     $count = $students->count();
 @endphp
 
-<x-dashboard-layout page-title="WhatsApp broadcast" page-subtitle="{{ $examination->class_name }} · {{ $examination->term->label() }} {{ $examination->session }}">
+<x-dynamic-component :component="$rt->layout()" page-title="WhatsApp broadcast" page-subtitle="{{ $examination->class_name }} · {{ $examination->term->label() }} {{ $examination->session }}">
     <div class="mx-auto max-w-2xl space-y-5">
         <div class="flex flex-wrap justify-end gap-2">
-            <a href="{{ route('results.index', ['class' => $examination->class_name, 'session' => $examination->session, 'term' => $examination->term->value]) }}" class="btn inline-flex items-center gap-2 rounded-[8px] border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-900 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-100 dark:hover:bg-gray-700">
+            <a href="{{ $rt->url('results', ['class' => $examination->class_name, 'session' => $examination->session, 'term' => $examination->term->value]) }}" class="btn inline-flex items-center gap-2 rounded-[8px] border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-900 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-100 dark:hover:bg-gray-700">
                 <i class="fa-solid fa-chevron-left text-[12px]" aria-hidden="true"></i> Results
             </a>
         </div>
@@ -57,7 +61,7 @@
                             <li>{{ $pupil['name'] }} ({{ $pupil['reason'] }})</li>
                         @endforeach
                     </ul>
-                    <a href="{{ route('result-pins.index') }}" class="mt-2 inline-block text-xs font-semibold underline">Generate tokens under Exam Tokens</a>, then come back.
+                    <a href="{{ $rt->url('tokens') }}" class="mt-2 inline-block text-xs font-semibold underline">Generate tokens under Exam Tokens</a>, then come back.
                 </div>
             @endif
 
@@ -70,7 +74,7 @@
                         @foreach ($missing as $pupil)
                             <li class="flex items-center justify-between gap-3">
                                 <span class="text-gray-800 dark:text-gray-100">{{ $pupil->fullName() }}</span>
-                                <a href="{{ route('students.show', $pupil) }}" class="text-xs font-semibold text-primary-700 hover:underline dark:text-primary-300">Add contact</a>
+                                <a href="{{ $rt->url('student', $pupil) }}" class="text-xs font-semibold text-primary-700 hover:underline dark:text-primary-300">Add contact</a>
                             </li>
                         @endforeach
                     </ul>
@@ -95,7 +99,7 @@
         @endif
 
         {{-- The one action. --}}
-        <form method="POST" action="{{ route('result-pins.details.send') }}" class="{{ $card }}">
+        <form method="POST" action="{{ $rt->url('send') }}" class="{{ $card }}">
             @csrf
             <input type="hidden" name="channel" value="whatsapp">
             <input type="hidden" name="examination" value="{{ $examination->uuid }}">
@@ -120,7 +124,7 @@
                         @if ($noToken->isNotEmpty())
                             <li>
                                 {{ $noToken->count() }} of {{ $count }} {{ Str::plural('pupil', $count) }} {{ $noToken->count() === 1 ? 'has' : 'have' }} no exam token for this result.
-                                <a href="{{ route('result-pins.index') }}" class="font-semibold underline">Generate tokens under Exam Tokens</a>, then come back.
+                                <a href="{{ $rt->url('tokens') }}" class="font-semibold underline">Generate tokens under Exam Tokens</a>, then come back.
                             </li>
                         @endif
                         @if ($missing->isNotEmpty())
@@ -141,4 +145,4 @@
             @endif
         </form>
     </div>
-</x-dashboard-layout>
+</x-dynamic-component>
