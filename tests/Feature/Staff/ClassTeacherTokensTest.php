@@ -214,3 +214,32 @@ test('switched off again, the teacher is refused; their tokens keep working', fu
     $this->actingAs($this->teacher, 'staff')->post(route('staff.tokens.generate', [$this->school, $this->exam]))->assertForbidden();
     expect(ResultCheckingPin::where('bound_student_id', $this->ada->id)->sole()->accessRefusalReason())->toBeNull();
 });
+
+test('it works for every school, each School Admin switching it on for their own school only, on any plan', function () {
+    foreach ([PlanKey::Basic, PlanKey::Standard, PlanKey::Exclusive] as $key) {
+        $school = School::factory()->create(['result_link_enabled' => true]);
+        $plan = Plan::where('key', $key)->first() ?? Plan::factory()->create(['key' => $key]);
+        Subscription::factory()->create(['school_id' => $school->id, 'plan_id' => $plan->id, 'status' => SubscriptionStatus::Active]);
+        $admin = User::factory()->create(['role' => UserRole::SchoolAdmin, 'school_id' => $school->id]);
+        $teacher = Staff::factory()->create(['school_id' => $school->id, 'role' => StaffRole::Teacher]);
+        TeacherAssignment::factory()->create(['school_id' => $school->id, 'staff_id' => $teacher->id, 'class_name' => 'Primary 1', 'type' => TeacherAssignmentType::ClassTeacher]);
+        $exam = Examination::factory()->create(['school_id' => $school->id, 'class_name' => 'Primary 1', 'session' => $school->currentSession(), 'term' => 'first']);
+        $pupil = Student::factory()->create(['school_id' => $school->id, 'class_name' => 'Primary 1', 'is_active' => true]);
+
+        // Off at first, for every school.
+        $this->actingAs($teacher, 'staff')->get(route('staff.tokens.index', $school))->assertOk()->assertSee('Not switched on yet');
+
+        // This school's School Admin switches it on: only this school changes.
+        $this->actingAs($admin)->post(route('result-pins.class-teachers.toggle'));
+        expect($school->fresh()->class_teacher_tokens)->toBeTrue();
+
+        $this->actingAs($teacher, 'staff')->post(route('staff.tokens.generate', [$school, $exam]))->assertRedirect();
+        expect(ResultCheckingPin::where('bound_student_id', $pupil->id)->exists())->toBeTrue();
+
+        // Another school's teacher is never let into this school's tokens.
+        $this->actingAs($this->teacher, 'staff')->post(route('staff.tokens.generate', [$school, $exam]))->assertNotFound();
+    }
+
+    // The first school was never switched on by anyone: still off.
+    expect($this->school->fresh()->class_teacher_tokens)->toBeFalse();
+});
