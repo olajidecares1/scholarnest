@@ -122,13 +122,21 @@
                             </button>
                         </form>
 
-                        <form method="GET" action="{{ route('staff.tokens.print', [$school, $examination]) }}" target="_blank" class="inline-block">
+                        {{-- The class's tokens as an A4 PDF: downloaded to the device,
+                             or opened to print. Working tokens only. --}}
+                        <form method="GET" action="{{ route('staff.tokens.print', [$school, $examination]) }}" class="inline-block">
                             <input type="hidden" name="download" value="1">
                             <template x-for="id in picked" :key="id"><input type="hidden" name="students[]" :value="id"></template>
+                            <button type="submit" class="btn inline-flex items-center gap-1.5 rounded-[8px] bg-gray-900 px-3 py-2 text-xs font-semibold text-white hover:bg-gray-800 dark:bg-gray-100 dark:text-gray-900 dark:hover:bg-white">
+                                <i class="fa-solid fa-file-pdf" aria-hidden="true"></i>
+                                <span x-show="picked.length === 0">Download tokens (PDF, A4)</span>
+                                <span x-show="picked.length > 0" x-cloak>Download selected (<span x-text="picked.length"></span>) PDF</span>
+                            </button>
+                        </form>
+                        <form method="GET" action="{{ route('staff.tokens.print', [$school, $examination]) }}" target="_blank" class="inline-block">
+                            <template x-for="id in picked" :key="id"><input type="hidden" name="students[]" :value="id"></template>
                             <button type="submit" class="btn inline-flex items-center gap-1.5 rounded-[8px] border border-gray-300 px-3 py-2 text-xs font-semibold text-gray-800 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-100 dark:hover:bg-gray-700">
-                                <i class="fa-solid fa-print" aria-hidden="true"></i>
-                                <span x-show="picked.length === 0">Print token slips</span>
-                                <span x-show="picked.length > 0" x-cloak>Print selected (<span x-text="picked.length"></span>)</span>
+                                <i class="fa-solid fa-print" aria-hidden="true"></i> Print
                             </button>
                         </form>
 

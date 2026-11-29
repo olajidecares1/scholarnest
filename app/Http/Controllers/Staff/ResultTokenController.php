@@ -35,7 +35,8 @@ class ResultTokenController extends Controller
 {
     use ScopesToClassTeacher;
 
-    private const ROWS_PER_PAGE = 10;
+    /** Pupils per A4 page of the class's token list. */
+    private const ROWS_PER_PAGE = 20;
 
     public function __construct(
         private readonly ResultTokenIssuer $issuer,
@@ -199,7 +200,8 @@ class ResultTokenController extends Controller
         $tokens = $this->latestTokens($school, $examination)
             ->filter(fn (ResultCheckingPin $pin) => $pin->accessRefusalReason() === null)
             ->filter(fn (ResultCheckingPin $pin) => $chosen === [] || in_array($pin->boundStudent?->uuid, $chosen, true))
-            ->sortBy(fn (ResultCheckingPin $pin) => mb_strtolower((string) $pin->boundStudent?->fullName()))
+            // A to Z, numbers in number order: Pupil 2 before Pupil 10.
+            ->sortBy(fn (ResultCheckingPin $pin) => (string) $pin->boundStudent?->fullName(), SORT_NATURAL | SORT_FLAG_CASE)
             ->values();
 
         if ($tokens->isEmpty()) {

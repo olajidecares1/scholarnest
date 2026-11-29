@@ -169,13 +169,23 @@ test('a class teacher sends their class\'s details to parents, in the staff port
         ->assertOk()->assertSee('Send to 2 parents on WhatsApp');
 });
 
-test('a class teacher prints their class\'s token slips', function () {
+test('a class teacher downloads their class\'s tokens as an A4 PDF, or opens it to print', function () {
     allowClassTeachers($this);
     $this->actingAs($this->teacher, 'staff')->post(route('staff.tokens.generate', [$this->school, $this->exam]));
 
-    $this->actingAs($this->teacher, 'staff')->get(route('staff.tokens.print', [$this->school, $this->exam, 'download' => 1]))
+    $this->actingAs($this->teacher, 'staff')->get(route('staff.tokens.index', $this->school))
+        ->assertSee('Download tokens (PDF, A4)');
+
+    $download = $this->actingAs($this->teacher, 'staff')->get(route('staff.tokens.print', [$this->school, $this->exam, 'download' => 1]))
         ->assertOk()
-        ->assertHeader('Content-Type', 'application/pdf');
+        ->assertHeader('Content-Type', 'application/pdf')
+        ->assertHeader('Content-Disposition', 'attachment; filename=exam-tokens-jss-1-'.str_replace('/', '-', $this->exam->session).'-first.pdf');
+
+    // A4 portrait: 595 x 842 points.
+    expect($download->getContent())->toContain('/MediaBox [0.000 0.000 595.280 841.890]');
+
+    // Opened to print, rather than saved.
+    expect($this->actingAs($this->teacher, 'staff')->get(route('staff.tokens.print', [$this->school, $this->exam]))->headers->get('Content-Disposition'))->toStartWith('inline');
 });
 
 test('switched off again, the teacher is refused; their tokens keep working', function () {
