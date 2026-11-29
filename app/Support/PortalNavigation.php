@@ -59,8 +59,9 @@ final class PortalNavigation
                 ['staff.attendance.index', 'Attendance', $isTeacher],
                 ['staff.exams.index', 'Test/Exam Score', $isTeacher],
                 ['staff.results.index', 'Report Cards', $isTeacher],
-                // Only when the School Admin allows class teachers to.
-                ['staff.tokens.index', 'Exam Tokens', $isClassTeacher && $school->class_teacher_tokens && $school->hasActiveSubscription()],
+                // Every class teacher sees it: until the School Admin switches
+                // it on, the page says so and what to ask for.
+                ['staff.tokens.index', 'Exam Tokens', $isClassTeacher && $school->hasActiveSubscription()],
 
                 // Every member of staff, on every plan, not $isTeacher and
                 // not $premium. Sending a class its notes is the school's own

@@ -67,6 +67,20 @@
                 </form>
             </div>
 
+            {{-- The class's exam tokens, one tap away (the page says if the
+                 School Admin has not switched it on yet). --}}
+            @if ($school->hasActiveSubscription())
+                <a href="{{ route('staff.tokens.index', [$school, 'class' => $className, 'session' => $selectedSession, 'term' => $selectedTerm->value]) }}"
+                   class="flex items-center gap-3 rounded-[10px] border border-gray-200 bg-white p-4 shadow-sm transition hover:border-primary-300 hover:bg-primary-50/40 dark:border-gray-700 dark:bg-gray-800 dark:hover:bg-gray-700/40">
+                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-50 text-primary-700 dark:bg-primary-900/30 dark:text-primary-300"><i class="fa-solid fa-key" aria-hidden="true"></i></span>
+                    <span class="min-w-0 flex-1">
+                        <span class="block text-sm font-bold text-gray-900 dark:text-white">Exam Tokens for {{ $className }}</span>
+                        <span class="block text-xs text-gray-700 dark:text-gray-300">Generate, download (PDF, A4), print and send your class's tokens to parents.</span>
+                    </span>
+                    <i class="fa-solid fa-chevron-right text-gray-500" aria-hidden="true"></i>
+                </a>
+            @endif
+
             @if (! $examination)
                 <div class="rounded-[10px] border border-dashed border-gray-300 bg-white p-10 text-center dark:border-gray-700 dark:bg-gray-800">
                     <p class="text-sm font-semibold text-gray-700 dark:text-gray-200">No examination recorded yet</p>

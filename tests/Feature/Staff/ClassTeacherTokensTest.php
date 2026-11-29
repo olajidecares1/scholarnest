@@ -52,10 +52,25 @@ function allowClassTeachers(object $test): void
     expect($test->school->fresh()->class_teacher_tokens)->toBeTrue();
 }
 
-test('off until the School Admin allows it: no page, no link', function () {
-    $this->actingAs($this->teacher, 'staff')->get(route('staff.tokens.index', $this->school))->assertForbidden();
+test('off until the School Admin allows it: the class teacher finds the page, which says what to ask for, and nothing works', function () {
+    // Found from the menu and from Report Cards.
+    $this->actingAs($this->teacher, 'staff')->get(route('staff.dashboard', $this->school))->assertSee(route('staff.tokens.index', $this->school), false);
+    $this->actingAs($this->teacher, 'staff')->get(route('staff.results.index', $this->school))->assertSee('Exam Tokens for JSS 1');
+
+    $this->actingAs($this->teacher, 'staff')->get(route('staff.tokens.index', $this->school))
+        ->assertOk()
+        ->assertSee('Not switched on yet')
+        ->assertSee('Allow class teachers')
+        ->assertDontSee('Generate missing tokens');
+
     $this->actingAs($this->teacher, 'staff')->post(route('staff.tokens.generate', [$this->school, $this->exam]))->assertForbidden();
-    $this->actingAs($this->teacher, 'staff')->get(route('staff.dashboard', $this->school))->assertDontSee(route('staff.tokens.index', $this->school), false);
+    $this->actingAs($this->teacher, 'staff')->get(route('staff.tokens.print', [$this->school, $this->exam]))->assertForbidden();
+    $this->actingAs($this->teacher, 'staff')->get(route('staff.tokens.details.history', $this->school))->assertForbidden();
+    expect(ResultCheckingPin::count())->toBe(0);
+
+    // A teacher who is not a class teacher sees no link at all.
+    $subjectOnly = Staff::factory()->create(['school_id' => $this->school->id, 'role' => StaffRole::Teacher]);
+    $this->actingAs($subjectOnly, 'staff')->get(route('staff.dashboard', $this->school))->assertDontSee(route('staff.tokens.index', $this->school), false);
 
     $this->actingAs($this->admin)->get(route('result-pins.index'))->assertSee('Allow class teachers');
 });
@@ -195,6 +210,7 @@ test('switched off again, the teacher is refused; their tokens keep working', fu
     $this->actingAs($this->admin)->post(route('result-pins.class-teachers.toggle'));
     expect($this->school->fresh()->class_teacher_tokens)->toBeFalse();
 
-    $this->actingAs($this->teacher, 'staff')->get(route('staff.tokens.index', $this->school))->assertForbidden();
+    $this->actingAs($this->teacher, 'staff')->get(route('staff.tokens.index', $this->school))->assertSee('Not switched on yet')->assertDontSee('Generate missing tokens');
+    $this->actingAs($this->teacher, 'staff')->post(route('staff.tokens.generate', [$this->school, $this->exam]))->assertForbidden();
     expect(ResultCheckingPin::where('bound_student_id', $this->ada->id)->sole()->accessRefusalReason())->toBeNull();
 });
