@@ -475,66 +475,60 @@
                          PDF fonts have no tick. --}}
                     @if ($hasRatings)
                         @php
-                            // Affective runs two items to a row (5 rows), beside
-                            // Psychomotor's 6: the section is six rows high, not
-                            // ten, so the card keeps to one page.
+                            // Affective two items to a row (5 rows) beside
+                            // Psychomotor's 6, the key closing the Affective
+                            // panel so both are the same height; styled as the
+                            // panels above. Mirrors _report-card.blade.php.
                             $points = array_keys(\App\Support\StudentRatings::SCALE);
                             $affectiveRows = array_chunk(\App\Support\StudentRatings::AFFECTIVE, 5, true);
-                            $affectivePairs = array_map(null, array_keys($affectiveRows[0]), array_keys($affectiveRows[1]));
-                            $ratingHead = 'padding: 2.5px 0; font-size: 8px; font-weight: bold; text-align: center; border-left: 0.5px solid #8a90a3; width: 14px;';
-                            $ratingLabel = 'border: 0.5px solid #e5e7eb; padding: '.($tighter ? '0' : '1px').' 4px; font-size: 7.5px; font-weight: bold; color: #111827;';
-                            $ratingTick = 'border: 0.5px solid #e5e7eb; padding: '.($tighter ? '0' : '1px').' 0; text-align: center; font-family: \'DejaVu Sans\', sans-serif; font-size: '.($tighter ? '7px' : '8px').'; font-weight: bold; color: '.$brandSecondary.';';
+                            $ratingPanels = [
+                                'Affective Domain' => [array_map(null, array_keys($affectiveRows[0]), array_keys($affectiveRows[1])), 'Trait', '64%', 'padding: 0 5px 0 0;'],
+                                'Psychomotor Skill' => [array_map(fn ($key) => [$key], array_keys(\App\Support\StudentRatings::PSYCHOMOTOR)), 'Skill', '36%', 'padding: 0 0 0 5px;'],
+                            ];
+                            $ratingPad = $tighter ? '0.5px' : '1.5px';
+                            $ratingCell = 'border: 0.5px solid #e5e7eb; padding: '.$ratingPad.' 0; text-align: center;';
+                            $ratingTint = 'background-color: '.$brandSecondary.'12; color: '.$brandSecondary.';';
                         @endphp
-                        <table style="margin-bottom: 8px;">
+                        <table style="margin-bottom: {{ $gap }};">
                             <tr>
-                                <td style="width: 64%; vertical-align: top; padding: 0 5px 0 0;">
-                                    <table style="border: 1.5px solid {{ $brandSecondary }};">
-                                        <tr style="background-color: {{ $brandSecondary }}; color: #ffffff;">
-                                            <td style="padding: 2.5px 4px; font-size: 8px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.3px;">Affective Domain</td>
-                                            @foreach ($points as $point)
-                                                <td style="{{ $ratingHead }}">{{ $point }}</td>
-                                            @endforeach
-                                            <td style="padding: 2.5px 4px; border-left: 1px solid #ffffff;"></td>
-                                            @foreach ($points as $point)
-                                                <td style="{{ $ratingHead }}">{{ $point }}</td>
-                                            @endforeach
-                                        </tr>
-                                        @foreach ($affectivePairs as [$leftKey, $rightKey])
-                                            <tr style="background-color: {{ $loop->even ? $rowStriped : $rowPlain }};">
-                                                @foreach ([$leftKey, $rightKey] as $key)
-                                                    <td style="{{ $ratingLabel }}{{ $loop->last ? ' border-left: 1px solid '.$brandSecondary.';' : '' }}">{{ \App\Support\StudentRatings::AFFECTIVE[$key] }}</td>
+                                @foreach ($ratingPanels as $panelTitle => [$panelRows, $itemHeading, $panelWidth, $panelPad])
+                                    @php $halves = count($panelRows[0]); @endphp
+                                    <td style="width: {{ $panelWidth }}; vertical-align: top; {{ $panelPad }}">
+                                        <table style="border: 1.5px solid {{ $brandSecondary }}; border-radius: 6px;">
+                                            <tr>
+                                                <td colspan="{{ $halves * (count($points) + 1) }}" style="background-color: {{ $brandSecondary }}; color: #ffffff; font-size: 8.5px; font-weight: bold; text-transform: uppercase; text-align: center; padding: 3px; letter-spacing: 0.4px;">{{ $panelTitle }}</td>
+                                            </tr>
+                                            <tr style="{{ $ratingTint }}">
+                                                @foreach (range(1, $halves) as $half)
+                                                    <td style="border: 0.5px solid #e5e7eb; padding: {{ $ratingPad }} 4px; font-size: 6.5px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.3px;">{{ $itemHeading }}</td>
                                                     @foreach ($points as $point)
-                                                        <td style="{{ $ratingTick }}">{{ ($ratings[$key] ?? null) === $point ? '✓' : '' }}</td>
+                                                        <td style="{{ $ratingCell }} width: 14px; font-size: 7.5px; font-weight: bold;">{{ $point }}</td>
                                                     @endforeach
                                                 @endforeach
                                             </tr>
-                                        @endforeach
-                                    </table>
-                                    <div style="margin-top: 3px; font-size: 7.5px; color: #111827;">
-                                        <span style="font-weight: bold; text-transform: uppercase; color: {{ $brandSecondary }};">Key:</span>
-                                        @foreach (\App\Support\StudentRatings::SCALE as $point => $meaning)
-                                            <b>{{ $point }}</b> {{ $meaning }}@if (! $loop->last) &nbsp;&middot;&nbsp; @endif
-                                        @endforeach
-                                    </div>
-                                </td>
-                                <td style="width: 36%; vertical-align: top; padding: 0 0 0 5px;">
-                                    <table style="border: 1.5px solid {{ $brandSecondary }};">
-                                        <tr style="background-color: {{ $brandSecondary }}; color: #ffffff;">
-                                            <td style="padding: 2.5px 4px; font-size: 8px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.3px;">Psychomotor Skill</td>
-                                            @foreach ($points as $point)
-                                                <td style="{{ $ratingHead }}">{{ $point }}</td>
+                                            @foreach ($panelRows as $keys)
+                                                <tr style="background-color: {{ $loop->even ? $rowStriped : $rowPlain }};">
+                                                    @foreach ($keys as $key)
+                                                        <td style="border: 0.5px solid #e5e7eb; padding: {{ $ratingPad }} 4px; font-size: 7.5px; font-weight: bold; color: #111827;">{{ \App\Support\StudentRatings::AFFECTIVE[$key] ?? \App\Support\StudentRatings::PSYCHOMOTOR[$key] }}</td>
+                                                        @foreach ($points as $point)
+                                                            <td style="{{ $ratingCell }} font-family: 'DejaVu Sans', sans-serif; font-size: 7.5px; font-weight: bold; color: {{ $brandSecondary }};">{{ ($ratings[$key] ?? null) === $point ? '✓' : '' }}</td>
+                                                        @endforeach
+                                                    @endforeach
+                                                </tr>
                                             @endforeach
-                                        </tr>
-                                        @foreach (\App\Support\StudentRatings::PSYCHOMOTOR as $key => $label)
-                                            <tr style="background-color: {{ $loop->even ? $rowStriped : $rowPlain }};">
-                                                <td style="{{ $ratingLabel }}">{{ $label }}</td>
-                                                @foreach ($points as $point)
-                                                    <td style="{{ $ratingTick }}">{{ ($ratings[$key] ?? null) === $point ? '✓' : '' }}</td>
-                                                @endforeach
-                                            </tr>
-                                        @endforeach
-                                    </table>
-                                </td>
+                                            @if ($halves === 2)
+                                                <tr style="{{ $ratingTint }}">
+                                                    <td colspan="{{ 2 * (count($points) + 1) }}" style="border: 0.5px solid #e5e7eb; padding: {{ $ratingPad }} 4px; text-align: center; font-size: 7.5px; color: #111827;">
+                                                        <b style="text-transform: uppercase; color: {{ $brandSecondary }};">Key:</b>
+                                                        @foreach (\App\Support\StudentRatings::SCALE as $point => $meaning)
+                                                            &nbsp;&nbsp;<b style="color: {{ $brandSecondary }};">{{ $point }}</b> {{ $meaning }}
+                                                        @endforeach
+                                                    </td>
+                                                </tr>
+                                            @endif
+                                        </table>
+                                    </td>
+                                @endforeach
                             </tr>
                         </table>
                     @endif

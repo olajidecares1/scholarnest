@@ -33,7 +33,7 @@ final class ReportCardFit
         [558.0, 7.0],
     ];
 
-    private const RATINGS = 87.0;
+    private const RATINGS = 100.0;
 
     /** What each squeeze level takes off the rest of the card. */
     private const SQUEEZE_SAVES = [0.0, 71.0, 125.0];

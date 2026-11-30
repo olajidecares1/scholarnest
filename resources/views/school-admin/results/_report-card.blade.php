@@ -483,81 +483,66 @@
                  App\Support\StudentRatings. --}}
             @if ($hasRatings)
                 @php
-                    // Affective runs two items to a row (5 rows), beside
-                    // Psychomotor's 6: six rows high, not ten. As printed.
+                    // Affective runs two items to a row (5 rows) beside
+                    // Psychomotor's 6, and the key closes the Affective
+                    // panel, so both panels are the same height. Styled as
+                    // the panels above it: centred title bar, tinted
+                    // column-heading row, striped rows. As printed.
                     $points = array_keys(\App\Support\StudentRatings::SCALE);
                     $affectiveRows = array_chunk(\App\Support\StudentRatings::AFFECTIVE, 5, true);
                     $affectivePairs = array_map(null, array_keys($affectiveRows[0]), array_keys($affectiveRows[1]));
-                    $ratingRow = $tighter ? 'py-0' : 'py-[1.5px]';
+                    $ratingRowHeight = $tighter ? 13 : 16;
+                    $ratingHead = 'background-color: '.$brandSecondary.'12; color: '.$brandSecondary.';';
                 @endphp
-                <div class="flex items-start gap-2.5" data-ratings>
-                    <div class="min-w-0" style="flex: 0 0 64%;">
-                        <div class="overflow-hidden rounded-[6px]" style="border: 1.5px solid {{ $brandSecondary }};">
+                <div class="flex items-stretch gap-2.5" data-ratings>
+                    @foreach (['Affective Domain' => [$affectivePairs, 'Trait'], 'Psychomotor Skill' => [array_map(fn ($key) => [$key], array_keys(\App\Support\StudentRatings::PSYCHOMOTOR)), 'Skill']] as $panelTitle => [$panelRows, $itemHeading])
+                        @php $halves = count($panelRows[0]); @endphp
+                        <div class="min-w-0 overflow-hidden rounded-[6px]" style="border: 1.5px solid {{ $brandSecondary }}; {{ $halves === 2 ? 'flex: 0 0 calc(64% - 5px);' : 'flex: 1 1 0%;' }}">
+                            <div class="py-1 text-center text-[9px] font-extrabold uppercase tracking-wide text-white" style="background-color: {{ $brandSecondary }};">{{ $panelTitle }}</div>
                             <table class="w-full table-fixed border-collapse text-[7.5px]">
                                 <colgroup>
-                                    <col><col class="w-[14px]"><col class="w-[14px]"><col class="w-[14px]"><col class="w-[14px]"><col class="w-[14px]">
-                                    <col><col class="w-[14px]"><col class="w-[14px]"><col class="w-[14px]"><col class="w-[14px]"><col class="w-[14px]">
+                                    @foreach (range(1, $halves) as $half)
+                                        <col>
+                                        @foreach ($points as $point)
+                                            <col style="width: 15px;">
+                                        @endforeach
+                                    @endforeach
                                 </colgroup>
                                 <thead>
-                                    <tr class="text-white" style="background-color: {{ $brandSecondary }};">
-                                        <th class="px-1.5 py-[3px] text-left text-[8px] font-extrabold uppercase tracking-wide">Affective Domain</th>
-                                        @foreach ($points as $point)
-                                            <th class="px-0 py-[3px] text-center text-[8px] font-extrabold" style="border-left: 0.5px solid rgba(255,255,255,0.3);">{{ $point }}</th>
-                                        @endforeach
-                                        <th class="py-[3px]" style="border-left: 1px solid #ffffff;"></th>
-                                        @foreach ($points as $point)
-                                            <th class="px-0 py-[3px] text-center text-[8px] font-extrabold" style="border-left: 0.5px solid rgba(255,255,255,0.3);">{{ $point }}</th>
+                                    <tr class="uppercase" style="{{ $ratingHead }} height: {{ $ratingRowHeight }}px;">
+                                        @foreach (range(1, $halves) as $half)
+                                            <th class="border border-gray-200 px-1.5 py-0 text-left text-[7px] font-extrabold tracking-wide">{{ $itemHeading }}</th>
+                                            @foreach ($points as $point)
+                                                <th class="border border-gray-200 p-0 text-center text-[8px] font-extrabold">{{ $point }}</th>
+                                            @endforeach
                                         @endforeach
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    @foreach ($affectivePairs as [$leftKey, $rightKey])
-                                        <tr style="background-color: {{ $loop->even ? $rowStriped : $rowPlain }};">
-                                            @foreach ([$leftKey, $rightKey] as $key)
-                                                <td class="truncate border border-gray-200 px-1.5 {{ $ratingRow }} font-semibold text-gray-900" @if ($loop->last) style="border-left: 1px solid {{ $brandSecondary }};" @endif>{{ \App\Support\StudentRatings::AFFECTIVE[$key] }}</td>
+                                    @foreach ($panelRows as $keys)
+                                        <tr style="background-color: {{ $loop->even ? $rowStriped : $rowPlain }}; height: {{ $ratingRowHeight }}px;">
+                                            @foreach ($keys as $key)
+                                                <td class="truncate border border-gray-200 px-1.5 py-0 font-semibold text-gray-900">{{ \App\Support\StudentRatings::AFFECTIVE[$key] ?? \App\Support\StudentRatings::PSYCHOMOTOR[$key] }}</td>
                                                 @foreach ($points as $point)
-                                                    <td class="border border-gray-200 px-0 {{ $ratingRow }} text-center text-[9px] font-extrabold leading-none" style="color: {{ $brandSecondary }};">{{ ($ratings[$key] ?? null) === $point ? '✓' : '' }}</td>
+                                                    <td class="border border-gray-200 p-0 text-center text-[9px] font-extrabold leading-none" style="color: {{ $brandSecondary }};">{{ ($ratings[$key] ?? null) === $point ? '✓' : '' }}</td>
                                                 @endforeach
                                             @endforeach
                                         </tr>
                                     @endforeach
-                                </tbody>
-                            </table>
-                        </div>
-                        <p class="mt-1 text-[7.5px] text-gray-800">
-                            <span class="font-extrabold uppercase" style="color: {{ $brandSecondary }};">Key:</span>
-                            @foreach (\App\Support\StudentRatings::SCALE as $point => $meaning)
-                                <span class="whitespace-nowrap"><span class="font-extrabold">{{ $point }}</span> {{ $meaning }}</span>@if (! $loop->last) &nbsp;&middot;&nbsp; @endif
-                            @endforeach
-                        </p>
-                    </div>
-                    <div class="min-w-0 flex-1">
-                        <div class="overflow-hidden rounded-[6px]" style="border: 1.5px solid {{ $brandSecondary }};">
-                            <table class="w-full table-fixed border-collapse text-[7.5px]">
-                                <colgroup>
-                                    <col><col class="w-[14px]"><col class="w-[14px]"><col class="w-[14px]"><col class="w-[14px]"><col class="w-[14px]">
-                                </colgroup>
-                                <thead>
-                                    <tr class="text-white" style="background-color: {{ $brandSecondary }};">
-                                        <th class="px-1.5 py-[3px] text-left text-[8px] font-extrabold uppercase tracking-wide">Psychomotor Skill</th>
-                                        @foreach ($points as $point)
-                                            <th class="px-0 py-[3px] text-center text-[8px] font-extrabold" style="border-left: 0.5px solid rgba(255,255,255,0.3);">{{ $point }}</th>
-                                        @endforeach
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach (\App\Support\StudentRatings::PSYCHOMOTOR as $key => $label)
-                                        <tr style="background-color: {{ $loop->even ? $rowStriped : $rowPlain }};">
-                                            <td class="truncate border border-gray-200 px-1.5 {{ $ratingRow }} font-semibold text-gray-900">{{ $label }}</td>
-                                            @foreach ($points as $point)
-                                                <td class="border border-gray-200 px-0 {{ $ratingRow }} text-center text-[9px] font-extrabold leading-none" style="color: {{ $brandSecondary }};">{{ ($ratings[$key] ?? null) === $point ? '✓' : '' }}</td>
-                                            @endforeach
+                                    @if ($halves === 2)
+                                        <tr style="{{ $ratingHead }} height: {{ $ratingRowHeight }}px;">
+                                            <td colspan="{{ 2 * (count($points) + 1) }}" class="border border-gray-200 px-1.5 py-0 text-center text-[7.5px] text-gray-900">
+                                                <span class="font-extrabold uppercase" style="color: {{ $brandSecondary }};">Key:</span>
+                                                @foreach (\App\Support\StudentRatings::SCALE as $point => $meaning)
+                                                    <span class="ml-2 whitespace-nowrap"><span class="font-extrabold" style="color: {{ $brandSecondary }};">{{ $point }}</span> {{ $meaning }}</span>
+                                                @endforeach
+                                            </td>
                                         </tr>
-                                    @endforeach
+                                    @endif
                                 </tbody>
                             </table>
                         </div>
-                    </div>
+                    @endforeach
                 </div>
             @endif
 
