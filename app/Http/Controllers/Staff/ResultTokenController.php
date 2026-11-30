@@ -181,6 +181,66 @@ class ResultTokenController extends Controller
         return back()->with('status', 'That token was revoked and can no longer be used.');
     }
 
+    /** Delete one pupil's token, so a new one can be generated for them. */
+    public function destroy(Request $request, School $school, ResultCheckingPin $pin): RedirectResponse
+    {
+        $this->authorizeToken($request, $pin);
+        $name = (string) $pin->boundStudent?->fullName();
+
+        $this->deleteFor($request, $pin->examination, collect([$pin->boundStudent]));
+
+        return back()->with('status', "{$name}'s token was deleted. Tap the key beside them, or Generate missing tokens, to make a new one.");
+    }
+
+    /**
+     * The ticked pupils' tokens for this result: deleted, or deleted and
+     * generated again in one go (regenerate). Every token they hold for it
+     * goes, so each is left with none, or with exactly one new one.
+     */
+    public function bulk(Request $request, School $school, Examination $examination): RedirectResponse
+    {
+        $this->authorizeExamination($request, $examination);
+        $school = $this->teacherSchool($request);
+
+        $validated = $request->validate([
+            'action' => ['required', 'in:delete,regenerate'],
+            'students' => ['required', 'array', 'min:1', 'max:500'],
+            'students.*' => ['uuid'],
+        ], [
+            'students.required' => 'Tick at least one pupil first.',
+        ]);
+
+        $students = $this->classStudents($school, $examination)->whereIn('uuid', $validated['students'])->values();
+
+        if ($students->isEmpty()) {
+            return back()->withErrors(['students' => 'None of the ticked pupils are in this class.']);
+        }
+
+        $deleted = $this->deleteFor($request, $examination, $students);
+
+        if ($validated['action'] === 'delete') {
+            return back()->with('status', $deleted === 0
+                ? 'None of the ticked pupils had a token to delete.'
+                : "Deleted {$deleted} ".Str::plural('token', $deleted).'. Generate new ones when you are ready.');
+        }
+
+        $issued = $students->map(fn (Student $student) => [
+            ...$this->issuer->issue($school, $student, $examination, $this->teacher($request)),
+            'student' => $student,
+        ]);
+
+        AuditLog::record(
+            'result-token.issued',
+            "Regenerated {$issued->count()} exam token(s) for {$examination->class_name}, {$examination->term->label()} {$examination->session}.",
+            $examination,
+            $this->teacherLabel($request),
+        );
+
+        return back()
+            ->with('status', "New tokens made for {$issued->count()} ".Str::plural('pupil', $issued->count()).'; their old ones no longer work. They are shown below once.')
+            ->with('issued_tokens', $issued->map(fn (array $row) => $this->shown($row['student'], $examination, $row['plain']))->all());
+    }
+
     /**
      * Token slips to print or download: the ticked pupils' working tokens,
      * or every working token in the class. The School Admin's slips.
@@ -235,6 +295,47 @@ class ResultTokenController extends Controller
     }
 
     // -------------------------------------------------------------------------
+
+    /**
+     * Delete every token these pupils hold for this result. Messages already
+     * sent stay in the sending history (they just lose the link to the
+     * token), and so do the records of who opened which result.
+     *
+     * @param  Collection<int, ?Student>  $students
+     */
+    private function deleteFor(Request $request, Examination $examination, Collection $students): int
+    {
+        $ids = $students->filter()->pluck('id')->all();
+
+        $pins = ResultCheckingPin::query()
+            ->forSchool($this->teacherSchool($request))
+            ->where('examination_id', $examination->id)
+            ->whereIn('bound_student_id', $ids)
+            ->with('boundStudent')
+            ->get();
+
+        if ($pins->isEmpty()) {
+            return 0;
+        }
+
+        AuditLog::record(
+            'result-token.deleted',
+            sprintf(
+                'Deleted %d exam token(s) for %s, %s %s: %s.',
+                $pins->count(),
+                $examination->class_name,
+                $examination->term->label(),
+                $examination->session,
+                $pins->map(fn ($pin) => $pin->boundStudent?->fullName())->filter()->unique()->implode(', '),
+            ),
+            $examination,
+            $this->teacherLabel($request),
+        );
+
+        ResultCheckingPin::query()->whereIn('id', $pins->pluck('id'))->delete();
+
+        return $pins->count();
+    }
 
     /**
      * The class, A to Z, each pupil with their latest token for the result.

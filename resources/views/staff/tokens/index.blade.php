@@ -112,6 +112,26 @@
                             <span x-text="allPicked ? 'Clear selection' : 'Select all'"></span>
                         </button>
 
+                        {{-- The ticked pupils: new tokens in place of their old ones, or none. --}}
+                        <form method="POST" action="{{ route('staff.tokens.bulk', [$school, $examination]) }}" class="inline-block" x-show="picked.length > 0" x-cloak
+                              x-on:submit="if (! confirm('Make new tokens for the ' + picked.length + ' selected pupil(s)? Their old tokens stop working.')) $event.preventDefault()">
+                            @csrf
+                            <input type="hidden" name="action" value="regenerate">
+                            <template x-for="id in picked" :key="id"><input type="hidden" name="students[]" :value="id"></template>
+                            <button type="submit" class="btn inline-flex items-center gap-1.5 rounded-[8px] bg-amber-500 px-3 py-2 text-xs font-semibold text-white hover:bg-amber-600">
+                                <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> <span>Regenerate selected (<span x-text="picked.length"></span>)</span>
+                            </button>
+                        </form>
+                        <form method="POST" action="{{ route('staff.tokens.bulk', [$school, $examination]) }}" class="inline-block" x-show="picked.length > 0" x-cloak
+                              x-on:submit="if (! confirm('Delete the tokens of the ' + picked.length + ' selected pupil(s)? They stop working at once.')) $event.preventDefault()">
+                            @csrf
+                            <input type="hidden" name="action" value="delete">
+                            <template x-for="id in picked" :key="id"><input type="hidden" name="students[]" :value="id"></template>
+                            <button type="submit" class="btn inline-flex items-center gap-1.5 rounded-[8px] bg-red-600 px-3 py-2 text-xs font-semibold text-white hover:bg-red-700">
+                                <i class="fa-solid fa-trash" aria-hidden="true"></i> <span>Delete selected tokens (<span x-text="picked.length"></span>)</span>
+                            </button>
+                        </form>
+
                         <form method="POST" action="{{ route('staff.tokens.generate', [$school, $examination]) }}" class="inline-block">
                             @csrf
                             <template x-for="id in picked" :key="id"><input type="hidden" name="students[]" :value="id"></template>
@@ -225,6 +245,11 @@
                                                         <button type="submit" class="icon-btn icon-btn--delete" data-tooltip="Revoke" aria-label="Revoke {{ $student->fullName() }}'s token"><i class="fa-solid fa-ban" aria-hidden="true"></i></button>
                                                     </form>
                                                 @endif
+                                                <form method="POST" action="{{ route('staff.tokens.destroy', [$school, $pin]) }}" onsubmit="return confirm('Delete {{ addslashes($student->fullName()) }}\'s token? You can generate a new one afterwards.')">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit" class="icon-btn icon-btn--delete" data-tooltip="Delete token" aria-label="Delete {{ $student->fullName() }}'s token"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+                                                </form>
                                                 @if ($row['usable'])
                                                     <x-send-result-details :action="$rt->url('send')" :compact="true" icon="fa-share-from-square" label="Send result link, token and admission no. to parents">
                                                         <input type="hidden" name="examination" value="{{ $examination->uuid }}">

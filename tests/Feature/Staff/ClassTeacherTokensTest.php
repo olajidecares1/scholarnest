@@ -243,3 +243,53 @@ test('it works for every school, each School Admin switching it on for their own
     // The first school was never switched on by anyone: still off.
     expect($this->school->fresh()->class_teacher_tokens)->toBeFalse();
 });
+
+test('a class teacher deletes one pupil\'s token, then generates a new one for them', function () {
+    allowClassTeachers($this);
+    $pin = app(ResultTokenIssuer::class)->issue($this->school, $this->ada, $this->exam, $this->admin)['token'];
+
+    $this->actingAs($this->teacher, 'staff')->get(route('staff.tokens.index', $this->school))->assertSee('Delete token');
+
+    $this->actingAs($this->teacher, 'staff')->delete(route('staff.tokens.destroy', [$this->school, $pin]))
+        ->assertRedirect()->assertSessionHas('status', fn ($s) => str_contains($s, "Ada Obi's token was deleted"));
+    expect(ResultCheckingPin::where('bound_student_id', $this->ada->id)->exists())->toBeFalse();
+
+    $this->actingAs($this->teacher, 'staff')->get(route('staff.tokens.index', $this->school))->assertSee('No token yet');
+
+    $this->actingAs($this->teacher, 'staff')->post(route('staff.tokens.generate', [$this->school, $this->exam]), ['students' => [$this->ada->uuid]])
+        ->assertSessionHas('issued_tokens', fn ($t) => count($t) === 1 && $t[0]['student'] === 'Ada Obi');
+    expect(ResultCheckingPin::where('bound_student_id', $this->ada->id)->sole()->accessRefusalReason())->toBeNull();
+});
+
+test('a class teacher deletes the ticked pupils\' tokens, or regenerates them in one go', function () {
+    allowClassTeachers($this);
+    $issuer = app(ResultTokenIssuer::class);
+    $adaOld = $issuer->issue($this->school, $this->ada, $this->exam, $this->admin)['plain'];
+    $benOld = $issuer->issue($this->school, $this->ben, $this->exam, $this->admin)['plain'];
+
+    // Regenerate Ada only: a new token, the old one gone; Ben untouched.
+    $this->actingAs($this->teacher, 'staff')->post(route('staff.tokens.bulk', [$this->school, $this->exam]), ['action' => 'regenerate', 'students' => [$this->ada->uuid]])
+        ->assertSessionHas('issued_tokens', fn ($t) => count($t) === 1 && $t[0]['token'] !== $adaOld);
+    expect(ResultCheckingPin::where('bound_student_id', $this->ada->id)->count())->toBe(1)
+        ->and(ResultCheckingPin::where('bound_student_id', $this->ada->id)->sole()->plainToken())->not->toBe($adaOld)
+        ->and(ResultCheckingPin::where('bound_student_id', $this->ben->id)->sole()->plainToken())->toBe($benOld);
+
+    // Delete both.
+    $this->actingAs($this->teacher, 'staff')->post(route('staff.tokens.bulk', [$this->school, $this->exam]), ['action' => 'delete', 'students' => [$this->ada->uuid, $this->ben->uuid]])
+        ->assertSessionHas('status', 'Deleted 2 tokens. Generate new ones when you are ready.');
+    expect(ResultCheckingPin::where('examination_id', $this->exam->id)->count())->toBe(0);
+});
+
+test('a class teacher cannot delete another class\'s tokens', function () {
+    allowClassTeachers($this);
+    $theirs = app(ResultTokenIssuer::class)->issue($this->school, $this->cara, $this->otherExam, $this->admin)['token'];
+
+    $this->actingAs($this->teacher, 'staff')->delete(route('staff.tokens.destroy', [$this->school, $theirs]))->assertNotFound();
+    $this->actingAs($this->teacher, 'staff')->post(route('staff.tokens.bulk', [$this->school, $this->otherExam]), ['action' => 'delete', 'students' => [$this->cara->uuid]])->assertNotFound();
+
+    // Cara ticked on the teacher's own class: not in it, nothing happens.
+    $this->actingAs($this->teacher, 'staff')->post(route('staff.tokens.bulk', [$this->school, $this->exam]), ['action' => 'delete', 'students' => [$this->cara->uuid]])
+        ->assertSessionHasErrors('students');
+
+    expect($theirs->fresh())->not->toBeNull();
+});

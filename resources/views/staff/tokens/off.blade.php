@@ -9,8 +9,8 @@
         </p>
         <p class="mt-3 text-sm text-gray-800 dark:text-gray-100">Ask your School Admin to:</p>
         <ol class="mt-1 list-decimal space-y-1 pl-5 text-sm text-gray-800 dark:text-gray-100">
-            <li>open <strong>Exam Tokens</strong> in their dashboard,</li>
-            <li>find the <strong>Class teachers</strong> card, and</li>
+            <li>open <strong>Generate Exam Token</strong> in their dashboard menu,</li>
+            <li>scroll to the <strong>Class teachers</strong> card, under the result-checking link, and</li>
             <li>tap <strong>Allow class teachers</strong>.</li>
         </ol>
         <p class="mt-3 text-sm text-gray-800 dark:text-gray-100">

@@ -198,6 +198,9 @@ Route::prefix('p/{school:portal_key}/staff-portal')->name('staff.')->group(funct
                 Route::post('/token/{pin}/reveal', [StaffResultTokenController::class, 'reveal'])->middleware('throttle:60,1')->name('reveal');
                 Route::post('/token/{pin}/suspend', [StaffResultTokenController::class, 'suspend'])->name('suspend');
                 Route::post('/token/{pin}/revoke', [StaffResultTokenController::class, 'revoke'])->name('revoke');
+                Route::delete('/token/{pin}', [StaffResultTokenController::class, 'destroy'])->name('destroy');
+                // The ticked pupils' tokens: delete, or delete and generate again.
+                Route::post('/{examination}/selected', [StaffResultTokenController::class, 'bulk'])->middleware('throttle:30,1')->name('bulk');
 
                 // Sending to parents: the School Admin's, for this class only.
                 Route::name('details.')->prefix('send')->group(function () {
