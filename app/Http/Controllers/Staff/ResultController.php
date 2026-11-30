@@ -14,6 +14,7 @@ use App\Services\ExaminationResultCalculator;
 use App\Services\ReportCardData;
 use App\Services\ResultRepository;
 use App\Support\AcademicSession;
+use App\Support\StudentRatings;
 use App\Support\SuggestedTeacherRemarks;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -62,6 +63,11 @@ class ResultController extends Controller
             ? ExaminationReport::query()->where('examination_id', $examination->id)->pluck('teacher_remark', 'student_id')
             : collect();
 
+        // Each pupil's Affective Domain and Psychomotor Skill ratings.
+        $ratings = $examination
+            ? ExaminationReport::query()->where('examination_id', $examination->id)->get(['student_id', 'ratings'])->mapWithKeys(fn ($report) => [$report->student_id => StudentRatings::clean($report->ratings)])
+            : collect();
+
         // The teacher's earlier comments, offered under every comment box.
         TeacherRemark::learnFromClasses($staff, $classes);
 
@@ -80,6 +86,7 @@ class ResultController extends Controller
             'publishedResults' => $repository['published'],
             'staleStudentIds' => $repository['staleStudentIds'],
             'remarks' => $remarks,
+            'ratings' => $ratings,
         ]);
     }
 
@@ -131,6 +138,47 @@ class ResultController extends Controller
 
             // A card already pushed to the Repository keeps the old comment
             // until it is pushed again; the teacher is told so.
+            'needs_repush' => in_array($student->id, app(ResultRepository::class)->stateFor($examination)['staleStudentIds'], true),
+        ]);
+    }
+
+    /**
+     * Affective Domain and Psychomotor Skill ratings for one pupil, 5 to 1,
+     * saved as the teacher taps them. Only the items sent change; null clears
+     * one. A pupil with none rated has no ratings table on their card.
+     */
+    public function updateRatings(Request $request, School $school, Examination $examination, Student $student): JsonResponse
+    {
+        $this->authorizeClassTeacher($request, $examination, $student);
+
+        $validated = $request->validate([
+            'ratings' => ['required', 'array'],
+            'ratings.*' => ['nullable', 'integer', 'between:1,5'],
+        ], [
+            'ratings.*.between' => 'A rating is from 1 to 5.',
+        ]);
+
+        $report = ExaminationReport::firstOrCreateFor($examination, $student);
+        $ratings = $report->ratings ?? [];
+
+        foreach ($validated['ratings'] as $key => $value) {
+            if (! in_array($key, StudentRatings::keys(), true)) {
+                continue;
+            }
+
+            if ($value === null) {
+                unset($ratings[$key]);
+            } else {
+                $ratings[$key] = (int) $value;
+            }
+        }
+
+        $ratings = StudentRatings::clean($ratings);
+        $report->update(['ratings' => $ratings === [] ? null : $ratings]);
+
+        return response()->json([
+            'ratings' => $ratings,
+            'rated' => count($ratings),
             'needs_repush' => in_array($student->id, app(ResultRepository::class)->stateFor($examination)['staleStudentIds'], true),
         ]);
     }

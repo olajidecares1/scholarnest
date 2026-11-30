@@ -3,6 +3,7 @@
 use App\Enums\ExamTerm;
 use App\Enums\UserRole;
 use App\Models\Examination;
+use App\Models\ExaminationReport;
 use App\Models\ExaminationScore;
 use App\Models\ExaminationSubject;
 use App\Models\RepositoryResult;
@@ -11,6 +12,9 @@ use App\Models\Student;
 use App\Models\User;
 use App\Services\DefaultAcademicStructure;
 use App\Support\DownloadName;
+use App\Support\ReportCardFit;
+use App\Support\StudentRatings;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * A report card is one A4 page. A class with many subjects must still fit on
@@ -86,3 +90,67 @@ test('a card pushed to the Result Repository keeps every subject and fits the sa
         ->not->toContain('py-[5px]')
         ->and($response->json('details_html'))->toContain('Subject 20');
 });
+
+/**
+ * A card with everything on it that makes it taller: a crest, a long school
+ * name, remarks that run over several lines and the Affective Domain and
+ * Psychomotor Skill ratings. Still one page. See App\Support\ReportCardFit.
+ */
+test('a card with a crest, long remarks and ratings still prints on one page', function (int $subjects, bool $logo, bool $rated, bool $longRemarks, bool $longName) {
+    [$admin, $examination, $student] = manySubjectsCard($subjects);
+
+    if ($logo) {
+        $image = imagecreatetruecolor(300, 300);
+        imagefill($image, 0, 0, imagecolorallocate($image, 20, 40, 120));
+        ob_start();
+        imagepng($image);
+        Storage::disk('public')->put('fit/crest.png', ob_get_clean());
+        $examination->school->update(['logo_path' => 'fit/crest.png']);
+    }
+
+    if ($longName) {
+        $examination->school->update(['name' => "St. Mary's International College and Model Secondary School"]);
+    }
+
+    $remark = $longRemarks
+        ? str_repeat('Amaka is a hardworking and well-behaved pupil who takes her studies seriously and helps others. ', 3)
+        : 'A steady and pleasing term.';
+
+    ExaminationReport::firstOrCreateFor($examination, $student)->update([
+        'ratings' => $rated ? array_fill_keys(StudentRatings::keys(), 4) : null,
+        'teacher_remark' => $remark,
+        'principal_remark' => $remark,
+    ]);
+
+    $pdf = $this->actingAs($admin)->get(route('results.pdf', [$examination, $student]))->assertOk()->getContent();
+
+    expect(pdfPageCount($pdf))->toBe(1);
+})->with([1, 10, 14, 18, 22, 26, 30])->with([
+    'plain' => [false, false, false, false],
+    'crest' => [true, false, false, false],
+    'ratings' => [false, true, false, false],
+    'crest and ratings' => [true, true, false, false],
+    'crest and long remarks' => [true, false, true, false],
+    'everything' => [true, true, true, true],
+]);
+
+test('a card that already fitted is drawn exactly as before', function () {
+    expect(ReportCardFit::for(10, false, false, 'Triple Glory Academy', 'Good.', 'Well done.'))->toBe(['density' => 0, 'squeeze' => 0])
+        ->and(ReportCardFit::for(18, false, false, 'Triple Glory Academy', 'Good.', 'Well done.'))->toBe(['density' => 2, 'squeeze' => 0])
+        ->and(ReportCardFit::for(30, false, false, 'Triple Glory Academy', 'Good.', 'Well done.'))->toBe(['density' => 5, 'squeeze' => 0]);
+});
+
+test('with every item rated, the downloaded card stays on one page for any number of subjects', function (int $subjects) {
+    [$admin, $examination, $student] = manySubjectsCard($subjects);
+
+    $report = ExaminationReport::firstOrCreateFor($examination, $student);
+    $report->update([
+        'ratings' => array_fill_keys(StudentRatings::keys(), 4),
+        'teacher_remark' => 'Amaka is a hardworking and well-behaved pupil who takes her studies seriously. She should keep it up next term.',
+        'principal_remark' => 'An impressive result. Keep working hard and stay focused on your goals for the coming term.',
+    ]);
+
+    $pdf = $this->actingAs($admin)->get(route('results.pdf', [$examination, $student]))->assertOk()->getContent();
+
+    expect(pdfPageCount($pdf))->toBe(1);
+})->with([2, 8, 10, 14, 18, 22, 26, 30]);

@@ -174,6 +174,8 @@ Route::prefix('p/{school:portal_key}/staff-portal')->name('staff.')->group(funct
                 Route::get('/', [StaffResultController::class, 'index'])->name('index');
                 Route::get('/{examination}/students/{student}', [StaffResultController::class, 'show'])->name('show');
                 Route::put('/{examination}/students/{student}/remarks', [StaffResultController::class, 'updateRemarks'])->name('remarks');
+                // Affective Domain and Psychomotor Skill, 5 to 1, for the card.
+                Route::put('/{examination}/students/{student}/ratings', [StaffResultController::class, 'updateRatings'])->middleware('throttle:240,1')->name('ratings');
 
                 // The teacher's own list of earlier comments: filled as they
                 // write, so the only thing to do by hand is take one off.

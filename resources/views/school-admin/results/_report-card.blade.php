@@ -23,14 +23,33 @@
     // Every tier was checked at its largest count against a card with a full
     // letterhead (crest, address, phone and website).
     $subjectCount = $subjects->count();
-    $density = match (true) {
-        $subjectCount <= 10 => ['row' => 'py-[5px]', 'text' => 'text-[9px]', 'grade' => 'text-[11px]', 'head' => 'py-1.5', 'leading' => ''],
-        $subjectCount <= 14 => ['row' => 'py-[3.5px]', 'text' => 'text-[8.5px]', 'grade' => 'text-[10.5px]', 'head' => 'py-1', 'leading' => 'leading-[1.35]'],
-        $subjectCount <= 18 => ['row' => 'py-[1.5px]', 'text' => 'text-[8px]', 'grade' => 'text-[10px]', 'head' => 'py-1', 'leading' => 'leading-[1.3]'],
-        $subjectCount <= 22 => ['row' => 'py-px', 'text' => 'text-[8px]', 'grade' => 'text-[9.5px]', 'head' => 'py-1', 'leading' => 'leading-[1.2]'],
-        $subjectCount <= 26 => ['row' => 'py-px', 'text' => 'text-[7.5px]', 'grade' => 'text-[8.5px]', 'head' => 'py-0.5', 'leading' => 'leading-[1.1]'],
-        default => ['row' => 'py-0', 'text' => 'text-[7px]', 'grade' => 'text-[8px]', 'head' => 'py-0.5', 'leading' => 'leading-[1.05]'],
-    };
+
+    // Affective Domain and Psychomotor Skill, when the class teacher rated
+    // any. With those, a crest, long remarks or a long school name, the
+    // marks tighten further, or the card squeezes, exactly as the printed
+    // card does. See App\Support\ReportCardFit.
+    $ratings = \App\Support\StudentRatings::clean($report?->ratings);
+    $hasRatings = $ratings !== [];
+    $fit = \App\Support\ReportCardFit::for($subjectCount, (bool) $school->logoUrl(), $hasRatings, $school->name, $report?->teacher_remark, $report?->principal_remark);
+    $tight = $fit['squeeze'] >= 1;
+    $tighter = $fit['squeeze'] >= 2;
+
+    $density = [
+        ['row' => 'py-[5px]', 'text' => 'text-[9px]', 'grade' => 'text-[11px]', 'head' => 'py-1.5', 'leading' => ''],
+        ['row' => 'py-[3.5px]', 'text' => 'text-[8.5px]', 'grade' => 'text-[10.5px]', 'head' => 'py-1', 'leading' => 'leading-[1.35]'],
+        ['row' => 'py-[1.5px]', 'text' => 'text-[8px]', 'grade' => 'text-[10px]', 'head' => 'py-1', 'leading' => 'leading-[1.3]'],
+        ['row' => 'py-px', 'text' => 'text-[8px]', 'grade' => 'text-[9.5px]', 'head' => 'py-1', 'leading' => 'leading-[1.2]'],
+        ['row' => 'py-px', 'text' => 'text-[7.5px]', 'grade' => 'text-[8.5px]', 'head' => 'py-0.5', 'leading' => 'leading-[1.1]'],
+        ['row' => 'py-0', 'text' => 'text-[7px]', 'grade' => 'text-[8px]', 'head' => 'py-0.5', 'leading' => 'leading-[1.05]'],
+    ][$fit['density']];
+
+    // Squeezed: smaller crest, photo and gaps, shorter signature space.
+    $logoSize = $tighter ? 80 : ($tight ? 96 : 120);
+    [$photoW, $photoH] = $tighter ? [72, 90] : ($tight ? [84, 104] : [104, 128]);
+    $signHeight = $tighter ? 68 : ($tight ? 80 : 92);
+    $signSpace = $tighter ? 26 : ($tight ? 36 : 46);
+    $stackGap = $tighter ? 'space-y-1' : ($tight ? 'space-y-1.5' : 'space-y-2.5');
+
     $testMaxLabel = $subjects->first()?->testMaxScore() ?? 40;
     $examMaxLabel = $subjects->first()?->examMaxScore() ?? 60;
     $subjectMaxLabel = $subjects->first()?->max_score ?? 100;
@@ -151,7 +170,7 @@
     @endif
 
     <div class="relative z-10 flex h-full flex-col overflow-hidden">
-        <div class="flex-1 space-y-2.5 overflow-y-auto p-4">
+        <div data-card-fit class="flex-1 {{ $stackGap }} overflow-y-auto {{ $tight ? 'px-4 pt-3 pb-2' : 'p-4' }}">
             {{-- SEGMENT 1, the letterhead.
 
                  Crest, then the school's name at the size a letterhead uses,
@@ -170,13 +189,13 @@
                                  compiled stylesheet. --}}
                             <img
                                 src="{{ $school->logoUrl() }}"
-                                class="h-[120px] w-[120px] shrink-0 object-contain"
-                                style="width: 120px; height: 120px; flex-shrink: 0; object-fit: contain;"
+                                class="shrink-0 object-contain"
+                                style="width: {{ $logoSize }}px; height: {{ $logoSize }}px; flex-shrink: 0; object-fit: contain;"
                             >
                         @endif
 
                         <div class="min-w-0 flex-1">
-                            <p class="text-[26px] font-extrabold uppercase leading-[1.05]" style="font-size: 26px; line-height: 1.05; color: {{ $brandSecondary }}; font-family: Georgia, 'Times New Roman', serif;">{{ $school->name }}</p>
+                            <p class="font-extrabold uppercase leading-[1.05]" style="font-size: {{ $tighter ? 18 : 26 }}px; line-height: 1.05; color: {{ $brandSecondary }}; font-family: Georgia, 'Times New Roman', serif;">{{ $school->name }}</p>
 
                             @if ($motto)
                                 <p class="mt-0.5 text-[11px] font-bold italic leading-tight" style="color: {{ $brandAccentOnLight }};">{{ $motto }}</p>
@@ -253,15 +272,15 @@
             <div class="flex gap-3 overflow-hidden rounded-[6px] p-3" style="border: 1.5px solid {{ $brandSecondary }}33;">
                 <div class="shrink-0">
                     @if ($student->photoUrl())
-                        <img data-fallback="{{ $student->initials() }}" src="{{ $student->photoUrl() }}" class="h-[128px] w-[104px] rounded-[4px] object-cover" style="border: 1.5px solid {{ $brandSecondary }};">
+                        <img data-fallback="{{ $student->initials() }}" src="{{ $student->photoUrl() }}" class="rounded-[4px] object-cover" style="width: {{ $photoW }}px; height: {{ $photoH }}px; border: 1.5px solid {{ $brandSecondary }};">
                     @else
                         {{-- A silhouette rather than the words "No Photo": the
                              frame is the same size either way, so the card
                              keeps its proportions, and a school looking at the
                              specimen sees the shape of a portrait instead of a
                              blank box that reads as a rendering fault. --}}
-                        <span class="flex h-[128px] w-[104px] items-end justify-center overflow-hidden rounded-[4px]" style="width: 104px; height: 128px; background-color: {{ $brandSecondary }}0d; border: 1.5px solid {{ $brandSecondary }}55;">
-                            <svg viewBox="0 0 448 512" class="h-[86px] w-[86px]" style="width: 86px; height: 86px;" fill="{{ $brandSecondary }}33" aria-hidden="true">
+                        <span class="flex items-end justify-center overflow-hidden rounded-[4px]" style="width: {{ $photoW }}px; height: {{ $photoH }}px; background-color: {{ $brandSecondary }}0d; border: 1.5px solid {{ $brandSecondary }}55;">
+                            <svg viewBox="0 0 448 512" style="width: {{ round($photoW * 0.83) }}px; height: {{ round($photoW * 0.83) }}px;" fill="{{ $brandSecondary }}33" aria-hidden="true">
                                 <path d="M224 256a128 128 0 1 0 0-256 128 128 0 1 0 0 256zm-45.7 48C79.8 304 0 383.8 0 482.3 0 498.7 13.3 512 29.7 512H418.3c16.4 0 29.7-13.3 29.7-29.7 0-98.5-79.8-178.3-178.3-178.3H178.3z"/>
                             </svg>
                         </span>
@@ -458,6 +477,90 @@
                 @endforeach
             </div>
 
+            {{-- SEGMENT 4b, Affective Domain and Psychomotor Skill: each item
+                 ticked under 5 (Excellent) to 1 (Poor), as rated by the class
+                 teacher. Only on a card that has ratings; see
+                 App\Support\StudentRatings. --}}
+            @if ($hasRatings)
+                @php
+                    // Affective runs two items to a row (5 rows), beside
+                    // Psychomotor's 6: six rows high, not ten. As printed.
+                    $points = array_keys(\App\Support\StudentRatings::SCALE);
+                    $affectiveRows = array_chunk(\App\Support\StudentRatings::AFFECTIVE, 5, true);
+                    $affectivePairs = array_map(null, array_keys($affectiveRows[0]), array_keys($affectiveRows[1]));
+                    $ratingRow = $tighter ? 'py-0' : 'py-[1.5px]';
+                @endphp
+                <div class="flex items-start gap-2.5" data-ratings>
+                    <div class="min-w-0" style="flex: 0 0 64%;">
+                        <div class="overflow-hidden rounded-[6px]" style="border: 1.5px solid {{ $brandSecondary }};">
+                            <table class="w-full table-fixed border-collapse text-[7.5px]">
+                                <colgroup>
+                                    <col><col class="w-[14px]"><col class="w-[14px]"><col class="w-[14px]"><col class="w-[14px]"><col class="w-[14px]">
+                                    <col><col class="w-[14px]"><col class="w-[14px]"><col class="w-[14px]"><col class="w-[14px]"><col class="w-[14px]">
+                                </colgroup>
+                                <thead>
+                                    <tr class="text-white" style="background-color: {{ $brandSecondary }};">
+                                        <th class="px-1.5 py-[3px] text-left text-[8px] font-extrabold uppercase tracking-wide">Affective Domain</th>
+                                        @foreach ($points as $point)
+                                            <th class="px-0 py-[3px] text-center text-[8px] font-extrabold" style="border-left: 0.5px solid rgba(255,255,255,0.3);">{{ $point }}</th>
+                                        @endforeach
+                                        <th class="py-[3px]" style="border-left: 1px solid #ffffff;"></th>
+                                        @foreach ($points as $point)
+                                            <th class="px-0 py-[3px] text-center text-[8px] font-extrabold" style="border-left: 0.5px solid rgba(255,255,255,0.3);">{{ $point }}</th>
+                                        @endforeach
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach ($affectivePairs as [$leftKey, $rightKey])
+                                        <tr style="background-color: {{ $loop->even ? $rowStriped : $rowPlain }};">
+                                            @foreach ([$leftKey, $rightKey] as $key)
+                                                <td class="truncate border border-gray-200 px-1.5 {{ $ratingRow }} font-semibold text-gray-900" @if ($loop->last) style="border-left: 1px solid {{ $brandSecondary }};" @endif>{{ \App\Support\StudentRatings::AFFECTIVE[$key] }}</td>
+                                                @foreach ($points as $point)
+                                                    <td class="border border-gray-200 px-0 {{ $ratingRow }} text-center text-[9px] font-extrabold leading-none" style="color: {{ $brandSecondary }};">{{ ($ratings[$key] ?? null) === $point ? '✓' : '' }}</td>
+                                                @endforeach
+                                            @endforeach
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                        <p class="mt-1 text-[7.5px] text-gray-800">
+                            <span class="font-extrabold uppercase" style="color: {{ $brandSecondary }};">Key:</span>
+                            @foreach (\App\Support\StudentRatings::SCALE as $point => $meaning)
+                                <span class="whitespace-nowrap"><span class="font-extrabold">{{ $point }}</span> {{ $meaning }}</span>@if (! $loop->last) &nbsp;&middot;&nbsp; @endif
+                            @endforeach
+                        </p>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <div class="overflow-hidden rounded-[6px]" style="border: 1.5px solid {{ $brandSecondary }};">
+                            <table class="w-full table-fixed border-collapse text-[7.5px]">
+                                <colgroup>
+                                    <col><col class="w-[14px]"><col class="w-[14px]"><col class="w-[14px]"><col class="w-[14px]"><col class="w-[14px]">
+                                </colgroup>
+                                <thead>
+                                    <tr class="text-white" style="background-color: {{ $brandSecondary }};">
+                                        <th class="px-1.5 py-[3px] text-left text-[8px] font-extrabold uppercase tracking-wide">Psychomotor Skill</th>
+                                        @foreach ($points as $point)
+                                            <th class="px-0 py-[3px] text-center text-[8px] font-extrabold" style="border-left: 0.5px solid rgba(255,255,255,0.3);">{{ $point }}</th>
+                                        @endforeach
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (\App\Support\StudentRatings::PSYCHOMOTOR as $key => $label)
+                                        <tr style="background-color: {{ $loop->even ? $rowStriped : $rowPlain }};">
+                                            <td class="truncate border border-gray-200 px-1.5 {{ $ratingRow }} font-semibold text-gray-900">{{ $label }}</td>
+                                            @foreach ($points as $point)
+                                                <td class="border border-gray-200 px-0 {{ $ratingRow }} text-center text-[9px] font-extrabold leading-none" style="color: {{ $brandSecondary }};">{{ ($ratings[$key] ?? null) === $point ? '✓' : '' }}</td>
+                                            @endforeach
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            @endif
+
             {{-- SEGMENT 5, what the people who taught the child think.
 
                  Set in italic and given room to breathe: these are the two
@@ -526,7 +629,7 @@
                         {{-- The same overall height as a signer's block, so
                              the stamp sits between them rather than dragging
                              the row out of line. --}}
-                        <div class="flex h-[92px] items-center justify-center" style="height: 92px;">
+                        <div class="flex items-center justify-center" style="height: {{ $signHeight }}px;">
                             @if ($school->hasStamp())
                                 {{-- The school's REAL stamp, on transparency,
                                      so it sits over the card. Embedded rather
@@ -536,8 +639,8 @@
                                 <img
                                     src="{{ $school->stampDataUri() }}"
                                     alt="{{ $school->name }} official stamp"
-                                    class="max-h-[70px] max-w-full object-contain"
-                                    style="max-height: 70px; object-fit: contain;"
+                                    class="max-w-full object-contain"
+                                    style="max-height: {{ $tighter ? 60 : 70 }}px; object-fit: contain;"
                                 >
                             @else
                                 {{-- No stamp uploaded. The drawn ring keeps the
@@ -553,13 +656,13 @@
                             @endif
                         </div>
                     @else
-                        <div class="h-[92px] text-center" style="height: 92px;">
+                        <div class="text-center" style="height: {{ $signHeight }}px;">
                             {{-- Reserved whether or not anything is in it. An
                                  unsigned card is the same shape as a signed
                                  one, so the ruled line never moves. --}}
-                            <div class="flex h-[46px] items-end justify-center" style="height: 46px;">
+                            <div class="flex items-end justify-center" style="height: {{ $signSpace }}px;">
                                 @if ($signature)
-                                    <img src="{{ $signature }}" alt="" class="mx-auto max-h-[44px] max-w-full object-contain" style="max-height: 44px; max-width: 100%; object-fit: contain;">
+                                    <img src="{{ $signature }}" alt="" class="mx-auto max-w-full object-contain" style="max-height: {{ $signSpace - 2 }}px; max-width: 100%; object-fit: contain;">
                                 @endif
                             </div>
 
@@ -586,6 +689,26 @@
         </div>
     </div>
 </div>
+
+{{-- Keeps the card on one page where no script bundle is loaded (the print
+     page). The same as resources/js/report-card-fit.js; a card inserted into
+     a page later is handled there, as a script inside inserted HTML never runs. --}}
+@once
+    <script>
+        (function () {
+            function fit(el) {
+                el.style.zoom = '';
+                if (!el.clientHeight || el.scrollHeight <= el.clientHeight + 1) { return; }
+                el.style.zoom = String(Math.max(0.8, (el.clientHeight / el.scrollHeight) * 0.995));
+            }
+            function all() { document.querySelectorAll('[data-card-fit]').forEach(fit); }
+            all();
+            window.addEventListener('load', all);
+            window.addEventListener('beforeprint', all);
+            if (document.fonts && document.fonts.ready) { document.fonts.ready.then(all); }
+        })();
+    </script>
+@endonce
 
 {{-- Cumulative session result: a second sheet, after the term card, on the
      Third Term card of a school that has turned it on. A sheet of its own so

@@ -246,6 +246,70 @@
                                                     </div>
                                                 </div>
                                             </div>
+
+                                            {{-- Affective Domain and Psychomotor Skill, 5 to 1, for this
+                                                 pupil's card: optional. Each tap saves at once; see
+                                                 resources/js/student-ratings-box.js. --}}
+                                            @php
+                                                $groupsForBox = collect(\App\Support\StudentRatings::groups())->map(fn ($items, $title) => ['title' => $title, 'items' => collect($items)->map(fn ($label, $key) => ['key' => $key, 'label' => $label])->values()])->values();
+                                            @endphp
+                                            <div
+                                                class="mt-2 w-full sm:w-80"
+                                                x-data="studentRatingsBox({ url: @js(route('staff.results.ratings', [$school, $examination, $student])), initial: @js((object) ($ratings->get($student->id) ?? [])), total: {{ count(\App\Support\StudentRatings::keys()) }} })"
+                                            >
+                                                <button type="button" x-on:click="open = ! open" :aria-expanded="open" class="flex w-full items-center gap-2 rounded-[8px] border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-left text-[12px] font-semibold text-gray-800 transition-colors duration-150 hover:bg-gray-100 dark:border-gray-700 dark:bg-gray-900/40 dark:text-gray-100 dark:hover:bg-gray-800">
+                                                    <i class="fa-solid fa-star-half-stroke text-[11px] text-primary-600" aria-hidden="true"></i>
+                                                    <span class="min-w-0 flex-1">Rate behaviour &amp; skills</span>
+                                                    <span class="rounded-full px-1.5 text-[10.5px] tabular-nums" :class="rated === total ? 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300' : 'bg-white text-gray-700 dark:bg-gray-800 dark:text-gray-200'" x-text="rated + '/' + total"></span>
+                                                    <i class="fa-solid fa-chevron-down text-[9px] transition-transform duration-200" :class="open && 'rotate-180'" aria-hidden="true"></i>
+                                                </button>
+
+                                                <div x-show="open" x-transition.opacity.duration.150ms x-cloak class="mt-1.5 space-y-2.5 rounded-[8px] border border-gray-200 bg-white p-2.5 dark:border-gray-700 dark:bg-gray-900">
+                                                    <p class="text-[11px] leading-snug text-gray-700 dark:text-gray-300">
+                                                        5 Excellent &middot; 4 Very Good &middot; 3 Good &middot; 2 Fair &middot; 1 Poor. Tap to rate; tap again to clear. Saves at once.
+                                                    </p>
+                                                    <template x-for="group in @js($groupsForBox)" :key="group.title">
+                                                        <div>
+                                                            <div class="flex items-center justify-between gap-2 border-b border-gray-100 pb-1 dark:border-gray-800">
+                                                                <span class="text-[10.5px] font-extrabold uppercase tracking-wide text-gray-800 dark:text-gray-100" x-text="group.title"></span>
+                                                                <span class="flex shrink-0 items-center gap-1 whitespace-nowrap text-[10.5px]">
+                                                                    <span class="text-gray-700 dark:text-gray-300">Fill empty</span>
+                                                                    <template x-for="n in [5, 4, 3]" :key="n">
+                                                                        <button type="button" x-on:click="rateAll(group.items.map(i => i.key), n)" class="rounded border border-gray-200 px-1.5 font-semibold text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800" x-text="n"></button>
+                                                                    </template>
+                                                                </span>
+                                                            </div>
+                                                            <ul class="mt-1 space-y-1">
+                                                                <template x-for="item in group.items" :key="item.key">
+                                                                    <li class="flex items-center justify-between gap-2">
+                                                                        <span class="min-w-0 text-[12px] text-gray-800 dark:text-gray-100" x-text="item.label"></span>
+                                                                        <span class="flex shrink-0 gap-1" role="radiogroup" :aria-label="item.label">
+                                                                            <template x-for="n in [5, 4, 3, 2, 1]" :key="n">
+                                                                                <button type="button" role="radio" :aria-checked="isChosen(item.key, n)" :aria-label="item.label + ': ' + n"
+                                                                                        x-on:click="rate(item.key, n)"
+                                                                                        class="h-7 w-7 rounded-full border text-[12px] font-bold tabular-nums transition-colors duration-100"
+                                                                                        :class="isChosen(item.key, n) ? 'border-primary-600 bg-primary-600 text-white' : 'border-gray-300 bg-white text-gray-700 hover:border-primary-400 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200'"
+                                                                                        x-text="n"></button>
+                                                                            </template>
+                                                                        </span>
+                                                                    </li>
+                                                                </template>
+                                                            </ul>
+                                                        </div>
+                                                    </template>
+                                                    <div class="flex items-center justify-between gap-2 text-[11px]" aria-live="polite">
+                                                        <span>
+                                                            <span x-show="state === 'saving'" x-cloak class="text-gray-600"><i class="fa-solid fa-spinner fa-spin mr-0.5" aria-hidden="true"></i> Saving…</span>
+                                                            <span x-show="state === 'saved'" x-cloak class="text-green-700 dark:text-green-400"><i class="fa-solid fa-check mr-0.5" aria-hidden="true"></i> Saved</span>
+                                                            <span x-show="state === 'error'" x-cloak class="text-red-700 dark:text-red-400">Not saved yet. Trying again…</span>
+                                                        </span>
+                                                        <button type="button" x-show="rated > 0" x-on:click="if (confirm('Clear all of {{ addslashes($student->first_name) }}\'s ratings?')) clearAll(Object.keys(ratings))" class="font-semibold text-gray-700 underline dark:text-gray-300">Clear all</button>
+                                                    </div>
+                                                    <p x-show="needsRepush" x-cloak class="text-[11px] text-amber-700 dark:text-amber-400">
+                                                        This card is already in the Repository. Push it again so the published card shows these ratings.
+                                                    </p>
+                                                </div>
+                                            </div>
                                         </td>
                                         <td class="whitespace-nowrap px-4 py-3 text-gray-600 dark:text-gray-300">{{ $row['averageScore'] ?? 'N/A' }}</td>
                                         <td class="whitespace-nowrap px-4 py-3 text-gray-600 dark:text-gray-300">{{ $row['average'] !== null ? $row['average'].'%' : 'N/A' }}</td>

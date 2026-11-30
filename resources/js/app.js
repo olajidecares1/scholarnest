@@ -22,6 +22,8 @@ import initScrollAnimations from './scroll-reveal';
 import installPageMotion from './page-motion';
 import signaturePad from './signature-pad';
 import teacherRemarkBox, { registerSavedRemarksStore } from './teacher-remark-box';
+import studentRatingsBox from './student-ratings-box';
+import { watchReportCards } from './report-card-fit';
 import './stack-tables';
 import './glass-nav';
 import './sheet-drag';
@@ -42,6 +44,10 @@ Alpine.data('reportEvidence', reportEvidence);
 Alpine.data('uploadProgressForm', uploadProgressForm);
 Alpine.data('signaturePad', signaturePad);
 Alpine.data('teacherRemarkBox', teacherRemarkBox);
+Alpine.data('studentRatingsBox', studentRatingsBox);
+
+// Report cards stay one page on screen: see resources/js/report-card-fit.js.
+watchReportCards();
 registerSavedRemarksStore(Alpine);
 registerIdCardPreviewStore(Alpine);
 registerResultPreviewStore(Alpine);

@@ -7,6 +7,7 @@ use App\Models\Examination;
 use App\Models\RepositoryResult;
 use App\Models\School;
 use App\Models\Student;
+use App\Support\StudentRatings;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -187,16 +188,28 @@ class ResultRepository
         $remarks = DB::table('examination_reports')
             ->where('examination_id', $examination->id)
             ->whereIn('student_id', $studentIds)
-            ->get(['student_id', 'teacher_remark', 'principal_remark'])
+            ->get(['student_id', 'teacher_remark', 'principal_remark', 'ratings'])
             ->keyBy('student_id');
 
         $fingerprints = [];
 
         foreach ($studentIds as $studentId) {
-            $fingerprints[$studentId] = hash('sha256', json_encode([
+            $row = $remarks->get($studentId);
+            $ratings = StudentRatings::clean($row && $row->ratings ? json_decode($row->ratings, true) : null);
+
+            $fingerprint = [
                 'scores' => $scores->get($studentId, collect())->values()->all(),
-                'remarks' => $remarks->get($studentId),
-            ]));
+                'remarks' => $row ? (object) ['student_id' => $row->student_id, 'teacher_remark' => $row->teacher_remark, 'principal_remark' => $row->principal_remark] : null,
+            ];
+
+            // Ratings count only once a pupil has some, so every card
+            // published before ratings existed keeps its fingerprint and is
+            // not suddenly reported as needing a push.
+            if ($ratings !== []) {
+                $fingerprint['ratings'] = $ratings;
+            }
+
+            $fingerprints[$studentId] = hash('sha256', json_encode($fingerprint));
         }
 
         return $fingerprints;

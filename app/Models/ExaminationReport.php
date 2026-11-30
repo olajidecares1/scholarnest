@@ -17,6 +17,10 @@ class ExaminationReport extends Model
         'school_id', 'examination_id', 'student_id',
         'teacher_remark', 'principal_remark', 'last_sent_at', 'last_sent_by',
 
+        // Affective Domain and Psychomotor Skill, 5 to 1, by the class
+        // teacher: App\Support\StudentRatings.
+        'ratings',
+
         // Which administrator wrote the Principal's remark, and when. The
         // session, term and class are NOT copied here, they belong to the
         // examination this report hangs off, so there is one answer to
@@ -29,6 +33,7 @@ class ExaminationReport extends Model
         return [
             'last_sent_at' => 'datetime',
             'principal_remark_at' => 'datetime',
+            'ratings' => 'array',
         ];
     }
 

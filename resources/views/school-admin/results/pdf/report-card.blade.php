@@ -58,17 +58,33 @@
     $totalExam = $subjects->sum(fn ($subject) => (float) ($subject->scores->first()?->exam_score ?? 0));
     $totalMax = $subjects->sum('max_score');
 
-    // One A4 page whatever the subject count: the marks table tightens as
-    // subjects are added, in the same steps as the on-screen card.
+    // One A4 page whatever is on it: the marks table tightens as subjects
+    // are added, in the same steps as the on-screen card, and a step further
+    // (or the card squeezes) when a crest, long remarks or the ratings would
+    // otherwise push the signatures over. See App\Support\ReportCardFit.
     $subjectCount = $subjects->count();
-    [$rowPad, $rowFont, $gradeFont, $headPad, $rowLeading] = match (true) {
-        $subjectCount <= 10 => ['4px', '9.5px', '11px', '5px 4px', 'normal'],
-        $subjectCount <= 14 => ['2.5px', '8.5px', '10.5px', '4px', '1.25'],
-        $subjectCount <= 18 => ['1.5px', '8px', '10px', '3px 4px', '1.2'],
-        $subjectCount <= 22 => ['0.5px', '7.5px', '9px', '3px 4px', '1.15'],
-        $subjectCount <= 26 => ['0', '7px', '8.5px', '2px 4px', '1.1'],
-        default => ['0', '6px', '7.5px', '2px 4px', '1.1'],
-    };
+    $ratings = \App\Support\StudentRatings::clean($report?->ratings);
+    $hasRatings = $ratings !== [];
+    $fit = \App\Support\ReportCardFit::for($subjectCount, (bool) $logoAbsolutePath, $hasRatings, $school->name, $report?->teacher_remark, $report?->principal_remark);
+
+    [$rowPad, $rowFont, $gradeFont, $headPad, $rowLeading] = [
+        ['4px', '9.5px', '11px', '5px 4px', 'normal'],
+        ['2.5px', '8.5px', '10.5px', '4px', '1.25'],
+        ['1.5px', '8px', '10px', '3px 4px', '1.2'],
+        ['0.5px', '7.5px', '9px', '3px 4px', '1.15'],
+        ['0', '7px', '8.5px', '2px 4px', '1.1'],
+        ['0', '6px', '7.5px', '2px 4px', '1.1'],
+    ][$fit['density']];
+
+    // Squeezed: the room comes from the rest of the card (gaps, padding,
+    // photo, crest, signature space) instead of from the marks. Squeeze 2,
+    // for the fullest cards only, also sets a long school name smaller.
+    $tight = $fit['squeeze'] >= 1;
+    $tighter = $fit['squeeze'] >= 2;
+    $gap = $tighter ? '3px' : ($tight ? '5px' : '10px');
+    $cellPad = $tighter ? '1px' : ($tight ? '2px' : '3px');
+    $remarkPad = $tight ? '3px 6px' : '6px';
+
     $testMaxLabel = $subjects->first()?->testMaxScore() ?? 40;
     $examMaxLabel = $subjects->first()?->examMaxScore() ?? 60;
     $subjectMaxLabel = $subjects->first()?->max_score ?? 100;
@@ -203,12 +219,12 @@
                     <table class="plain" style="margin-bottom: 8px;">
                         <tr>
                             @if ($logoPath)
-                                <td style="width: 124px; vertical-align: top;">
-                                    <img src="{{ $logoPath }}" style="width: 120px; height: 120px;">
+                                <td style="width: {{ $tight ? 100 : 124 }}px; vertical-align: top;">
+                                    <img src="{{ $logoPath }}" style="width: {{ $tight ? 96 : 120 }}px; height: {{ $tight ? 96 : 120 }}px;">
                                 </td>
                             @endif
                             <td style="vertical-align: top; padding-left: 8px;">
-                                <div style="font-size: 26px; font-weight: bold; text-transform: uppercase; color: {{ $brandSecondary }}; font-family: 'Times New Roman', serif; line-height: 1.05;">{{ $school->name }}</div>
+                                <div style="font-size: {{ $tighter ? 18 : 26 }}px; font-weight: bold; text-transform: uppercase; color: {{ $brandSecondary }}; font-family: 'Times New Roman', serif; line-height: 1.05;">{{ $school->name }}</div>
                                 @if ($motto)
                                     <div style="font-size: 11px; font-style: italic; font-weight: bold; color: {{ $brandAccentOnLight }}; margin-top: 2px;">{{ $motto }}</div>
                                 @endif
@@ -250,7 +266,7 @@
                     </table>
 
                     {{-- The rule under the letterhead: navy, finished in gold. --}}
-                    <table class="plain" style="margin-bottom: 10px;">
+                    <table class="plain" style="margin-bottom: {{ $gap }};">
                         <tr>
                             <td style="height: 3px; background-color: {{ $brandSecondary }}; font-size: 0; line-height: 0;">&nbsp;</td>
                             <td style="width: 22%; height: 3px; background-color: {{ $brandAccent }}; font-size: 0; line-height: 0;">&nbsp;</td>
@@ -277,16 +293,16 @@
                         ];
                     @endphp
 
-                    <table style="border: 1.5px solid {{ $brandSecondary }}33; border-radius: 6px; margin-bottom: 10px;">
+                    <table style="border: 1.5px solid {{ $brandSecondary }}33; border-radius: 6px; margin-bottom: {{ $gap }};">
                         <tr>
-                            <td style="padding: 10px;">
+                            <td style="padding: {{ $tight ? '6px 10px' : '10px' }};">
                                 <table class="plain">
                                     <tr>
-                                        <td style="width: 112px; vertical-align: top;">
+                                        <td style="width: {{ $tighter ? 80 : ($tight ? 92 : 112) }}px; vertical-align: top;">
                                             @if ($photoPath)
-                                                <img src="{{ $photoPath }}" style="width: 104px; height: 128px; border: 1.5px solid {{ $brandSecondary }};">
+                                                <img src="{{ $photoPath }}" style="width: {{ $tighter ? 72 : ($tight ? 84 : 104) }}px; height: {{ $tighter ? 90 : ($tight ? 104 : 128) }}px; border: 1.5px solid {{ $brandSecondary }};">
                                             @else
-                                                <div style="width: 104px; height: 128px; border: 1.5px solid {{ $brandSecondary }}55; background-color: #f9fafb; text-align: center; line-height: 128px; font-size: 8px; color: #374151;">No Photo</div>
+                                                <div style="width: {{ $tighter ? 72 : ($tight ? 84 : 104) }}px; height: {{ $tighter ? 90 : ($tight ? 104 : 128) }}px; border: 1.5px solid {{ $brandSecondary }}55; background-color: #f9fafb; text-align: center; line-height: {{ $tighter ? 90 : ($tight ? 104 : 128) }}px; font-size: 8px; color: #374151;">No Photo</div>
                                             @endif
                                         </td>
                                         @foreach ([$studentFacts, $resultFacts] as $column)
@@ -317,7 +333,7 @@
                     {{-- SEGMENT 3, the marks. Mirrors _report-card.blade.php:
                     navy heading, navy column header row with white text, and
                     the grade in the grade's own colour. --}}
-                    <table style="border: 1.5px solid {{ $brandSecondary }}; border-radius: 6px; margin-bottom: 10px;">
+                    <table style="border: 1.5px solid {{ $brandSecondary }}; border-radius: 6px; margin-bottom: {{ $gap }};">
                         <tr>
                             <td style="background-color: {{ $brandSecondary }}; color: #ffffff; font-size: 11px; font-weight: bold; text-transform: uppercase; text-align: center; padding: 5px; letter-spacing: 0.5px;">Academic Performance</td>
                         </tr>
@@ -400,7 +416,7 @@
                         ] : [];
                     @endphp
 
-                    <table class="plain" style="margin-bottom: 10px;">
+                    <table class="plain" style="margin-bottom: {{ $gap }};">
                         <tr>
                             @foreach ([['Summary of Performance', $summaryRows], ['__gradekey__', []], ['Attendance Record', $attendanceRows]] as $panelIndex => [$title, $rows])
                                 <td style="width: 33.33%; vertical-align: top; padding-{{ $panelIndex === 1 ? 'left: 5px; padding-right' : ($panelIndex === 0 ? 'right' : 'left') }}: 5px;">
@@ -416,14 +432,14 @@
                                                     <table>
                                                         <tr style="background-color: {{ $brandSecondary }}12;">
                                                             @foreach (['Grade', 'Percentage Range', 'Remark'] as $head)
-                                                                <th style="border: 1px solid #e5e7eb; padding: 3px 2px; font-size: 7.5px; font-weight: bold; text-transform: uppercase; text-align: center; color: {{ $brandSecondary }};">{{ $head }}</th>
+                                                                <th style="border: 1px solid #e5e7eb; padding: {{ $cellPad }} 2px; font-size: 7.5px; font-weight: bold; text-transform: uppercase; text-align: center; color: {{ $brandSecondary }};">{{ $head }}</th>
                                                             @endforeach
                                                         </tr>
                                                         @foreach ($gradeKey as $band)
                                                             <tr style="background-color: {{ $loop->even ? $rowStriped : $rowPlain }};">
-                                                                <td style="border: 1px solid #e5e7eb; padding: 3px 2px; text-align: center; font-size: 10px; font-weight: bold; color: {{ $gradeColors[$loop->index % count($gradeColors)] }};">{{ $band['letter'] }}</td>
-                                                                <td style="border: 1px solid #e5e7eb; padding: 3px 2px; text-align: center; font-size: 7.5px; color: #111827;">{{ $band['min_percent'] }} &ndash; {{ $band['max_percent'] }}</td>
-                                                                <td style="border: 1px solid #e5e7eb; padding: 3px 2px; text-align: center; font-size: 7.5px; color: #111827;">{{ $band['description'] }}</td>
+                                                                <td style="border: 1px solid #e5e7eb; padding: {{ $cellPad }} 2px; text-align: center; font-size: 10px; font-weight: bold; color: {{ $gradeColors[$loop->index % count($gradeColors)] }};">{{ $band['letter'] }}</td>
+                                                                <td style="border: 1px solid #e5e7eb; padding: {{ $cellPad }} 2px; text-align: center; font-size: 7.5px; color: #111827;">{{ $band['min_percent'] }} &ndash; {{ $band['max_percent'] }}</td>
+                                                                <td style="border: 1px solid #e5e7eb; padding: {{ $cellPad }} 2px; text-align: center; font-size: 7.5px; color: #111827;">{{ $band['description'] }}</td>
                                                             </tr>
                                                         @endforeach
                                                     </table>
@@ -439,8 +455,8 @@
                                                     <table>
                                                         @foreach ($rows as [$label, $value, $highlight, $valueColor])
                                                             <tr style="background-color: {{ $highlight ? '#f6ecd2' : ($loop->even ? $rowStriped : $rowPlain) }};">
-                                                                <td style="border: 1px solid #e5e7eb; padding: 3px 4px; font-size: 8px; font-weight: bold; text-transform: uppercase; color: {{ $highlight ? $brandSecondary : '#4b5563' }};">{{ $label }}:</td>
-                                                                <td style="border: 1px solid #e5e7eb; padding: 3px 4px; font-size: 8px; font-weight: bold; text-align: right; color: {{ $valueColor ?? ($highlight ? $brandSecondary : '#111827') }};">{{ $value }}</td>
+                                                                <td style="border: 1px solid #e5e7eb; padding: {{ $cellPad }} 4px; font-size: 8px; font-weight: bold; text-transform: uppercase; color: {{ $highlight ? $brandSecondary : '#4b5563' }};">{{ $label }}:</td>
+                                                                <td style="border: 1px solid #e5e7eb; padding: {{ $cellPad }} 4px; font-size: 8px; font-weight: bold; text-align: right; color: {{ $valueColor ?? ($highlight ? $brandSecondary : '#111827') }};">{{ $value }}</td>
                                                             </tr>
                                                         @endforeach
                                                     </table>
@@ -453,8 +469,78 @@
                         </tr>
                     </table>
 
+                    {{-- SEGMENT 4b, Affective Domain and Psychomotor Skill, ticked
+                         under 5 (Excellent) to 1 (Poor). Only on a card with
+                         ratings. The tick is drawn in DejaVu Sans: the core
+                         PDF fonts have no tick. --}}
+                    @if ($hasRatings)
+                        @php
+                            // Affective runs two items to a row (5 rows), beside
+                            // Psychomotor's 6: the section is six rows high, not
+                            // ten, so the card keeps to one page.
+                            $points = array_keys(\App\Support\StudentRatings::SCALE);
+                            $affectiveRows = array_chunk(\App\Support\StudentRatings::AFFECTIVE, 5, true);
+                            $affectivePairs = array_map(null, array_keys($affectiveRows[0]), array_keys($affectiveRows[1]));
+                            $ratingHead = 'padding: 2.5px 0; font-size: 8px; font-weight: bold; text-align: center; border-left: 0.5px solid #8a90a3; width: 14px;';
+                            $ratingLabel = 'border: 0.5px solid #e5e7eb; padding: '.($tighter ? '0' : '1px').' 4px; font-size: 7.5px; font-weight: bold; color: #111827;';
+                            $ratingTick = 'border: 0.5px solid #e5e7eb; padding: '.($tighter ? '0' : '1px').' 0; text-align: center; font-family: \'DejaVu Sans\', sans-serif; font-size: '.($tighter ? '7px' : '8px').'; font-weight: bold; color: '.$brandSecondary.';';
+                        @endphp
+                        <table style="margin-bottom: 8px;">
+                            <tr>
+                                <td style="width: 64%; vertical-align: top; padding: 0 5px 0 0;">
+                                    <table style="border: 1.5px solid {{ $brandSecondary }};">
+                                        <tr style="background-color: {{ $brandSecondary }}; color: #ffffff;">
+                                            <td style="padding: 2.5px 4px; font-size: 8px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.3px;">Affective Domain</td>
+                                            @foreach ($points as $point)
+                                                <td style="{{ $ratingHead }}">{{ $point }}</td>
+                                            @endforeach
+                                            <td style="padding: 2.5px 4px; border-left: 1px solid #ffffff;"></td>
+                                            @foreach ($points as $point)
+                                                <td style="{{ $ratingHead }}">{{ $point }}</td>
+                                            @endforeach
+                                        </tr>
+                                        @foreach ($affectivePairs as [$leftKey, $rightKey])
+                                            <tr style="background-color: {{ $loop->even ? $rowStriped : $rowPlain }};">
+                                                @foreach ([$leftKey, $rightKey] as $key)
+                                                    <td style="{{ $ratingLabel }}{{ $loop->last ? ' border-left: 1px solid '.$brandSecondary.';' : '' }}">{{ \App\Support\StudentRatings::AFFECTIVE[$key] }}</td>
+                                                    @foreach ($points as $point)
+                                                        <td style="{{ $ratingTick }}">{{ ($ratings[$key] ?? null) === $point ? '✓' : '' }}</td>
+                                                    @endforeach
+                                                @endforeach
+                                            </tr>
+                                        @endforeach
+                                    </table>
+                                    <div style="margin-top: 3px; font-size: 7.5px; color: #111827;">
+                                        <span style="font-weight: bold; text-transform: uppercase; color: {{ $brandSecondary }};">Key:</span>
+                                        @foreach (\App\Support\StudentRatings::SCALE as $point => $meaning)
+                                            <b>{{ $point }}</b> {{ $meaning }}@if (! $loop->last) &nbsp;&middot;&nbsp; @endif
+                                        @endforeach
+                                    </div>
+                                </td>
+                                <td style="width: 36%; vertical-align: top; padding: 0 0 0 5px;">
+                                    <table style="border: 1.5px solid {{ $brandSecondary }};">
+                                        <tr style="background-color: {{ $brandSecondary }}; color: #ffffff;">
+                                            <td style="padding: 2.5px 4px; font-size: 8px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.3px;">Psychomotor Skill</td>
+                                            @foreach ($points as $point)
+                                                <td style="{{ $ratingHead }}">{{ $point }}</td>
+                                            @endforeach
+                                        </tr>
+                                        @foreach (\App\Support\StudentRatings::PSYCHOMOTOR as $key => $label)
+                                            <tr style="background-color: {{ $loop->even ? $rowStriped : $rowPlain }};">
+                                                <td style="{{ $ratingLabel }}">{{ $label }}</td>
+                                                @foreach ($points as $point)
+                                                    <td style="{{ $ratingTick }}">{{ ($ratings[$key] ?? null) === $point ? '✓' : '' }}</td>
+                                                @endforeach
+                                            </tr>
+                                        @endforeach
+                                    </table>
+                                </td>
+                            </tr>
+                        </table>
+                    @endif
+
                     {{-- SEGMENT 5, the two remarks written by people. --}}
-                    <table style="border: 1.5px solid {{ $brandSecondary }}; border-radius: 6px; margin-bottom: 10px;">
+                    <table style="border: 1.5px solid {{ $brandSecondary }}; border-radius: 6px; margin-bottom: {{ $gap }};">
                         <tr>
                             <td style="background-color: {{ $brandSecondary }}; color: #ffffff; font-size: 11px; font-weight: bold; text-transform: uppercase; text-align: center; padding: 5px; letter-spacing: 0.5px;">Remarks</td>
                         </tr>
@@ -463,8 +549,8 @@
                                 <table>
                                     @foreach ([["Class Teacher's Remark", $report->teacher_remark], ["Principal's Remark", $report->principal_remark]] as $index => [$label, $remark])
                                         <tr style="background-color: {{ $index === 0 ? $rowPlain : $rowStriped }};">
-                                            <td style="width: 150px; border: 1px solid #e5e7eb; padding: 6px; font-size: 8.5px; font-weight: bold; text-transform: uppercase; color: {{ $brandSecondary }}; vertical-align: top;">{{ $label }}:</td>
-                                            <td style="border: 1px solid #e5e7eb; padding: 6px; font-size: 9px; font-style: italic; color: #111827;">{{ $remark ?: 'N/A' }}</td>
+                                            <td style="width: 150px; border: 1px solid #e5e7eb; padding: {{ $remarkPad }}; font-size: 8.5px; font-weight: bold; text-transform: uppercase; color: {{ $brandSecondary }}; vertical-align: top;">{{ $label }}:</td>
+                                            <td style="border: 1px solid #e5e7eb; padding: {{ $remarkPad }}; font-size: {{ $tighter ? 8 : 9 }}px; font-style: italic; color: #111827;">{{ $remark ?: 'N/A' }}</td>
                                         </tr>
                                     @endforeach
                                 </table>
@@ -492,16 +578,16 @@
                                 ["Parent / Guardian's Signature", $student->guardian_name, null, null],
                             ] as [$role, $name, $date, $signature])
                                 {{-- The two signers' columns widest, as on screen. --}}
-                                <td style="width: {{ $role === '__stamp__' ? '17%' : ($role === "Parent / Guardian's Signature" ? '23%' : '30%') }}; height: 92px; vertical-align: top; text-align: center; padding: 0 5px;">
+                                <td style="width: {{ $role === '__stamp__' ? '17%' : ($role === "Parent / Guardian's Signature" ? '23%' : '30%') }}; height: {{ $tighter ? 68 : ($tight ? 80 : 92) }}px; vertical-align: top; text-align: center; padding: 0 5px;">
                                     @if ($role === '__stamp__')
                                         @if ($stampPath)
                                             {{-- A local path, not a data URI:
                                                  dompdf cannot fetch an address
                                                  and a base64 copy bloats every
                                                  generated card. --}}
-                                            <img src="{{ $stampPath }}" style="max-height: 70px; max-width: 100%; margin-top: 3px;">
+                                            <img src="{{ $stampPath }}" style="max-height: {{ $tighter ? 60 : 70 }}px; max-width: 100%; margin-top: 3px;">
                                         @else
-                                            <div style="width: 62px; height: 62px; border: 2.5px solid {{ $brandSecondary }}; border-radius: 31px; margin: 7px auto 0; text-align: center;">
+                                            <div style="width: {{ $tighter ? 52 : 62 }}px; height: {{ $tighter ? 52 : 62 }}px; border: 2.5px solid {{ $brandSecondary }}; border-radius: {{ $tighter ? 26 : 31 }}px; margin: {{ $tighter ? 3 : 7 }}px auto 0; text-align: center;">
                                                 @if ($logoPath)
                                                     <img src="{{ $logoPath }}" style="width: 22px; height: 22px; margin-top: 12px;">
                                                 @endif
@@ -509,9 +595,9 @@
                                             </div>
                                         @endif
                                     @else
-                                        <div style="height: 46px;">
+                                        <div style="height: {{ $tighter ? 26 : ($tight ? 36 : 46) }}px;">
                                             @if ($signature)
-                                                <img src="{{ $signature }}" style="max-height: 44px; max-width: 100%;">
+                                                <img src="{{ $signature }}" style="max-height: {{ $tighter ? 25 : ($tight ? 34 : 44) }}px; max-width: 100%;">
                                             @endif
                                         </div>
                                         <div style="border-bottom: 1px solid {{ $brandSecondary }}66; font-size: 0; line-height: 0;">&nbsp;</div>

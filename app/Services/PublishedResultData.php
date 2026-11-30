@@ -11,6 +11,7 @@ use App\Models\Signature;
 use App\Models\Staff;
 use App\Models\Student;
 use App\Models\TeacherAssignment;
+use App\Support\StudentRatings;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -96,6 +97,9 @@ class PublishedResultData
                 'principal' => $report->principal_remark,
             ],
 
+            // Affective Domain and Psychomotor Skill, as rated when published.
+            'ratings' => StudentRatings::clean($report->ratings),
+
             'classTeacher' => $card['classTeacher']?->staff
                 ? [
                     'name' => trim($card['classTeacher']->staff->first_name.' '.$card['classTeacher']->staff->last_name),
@@ -136,6 +140,7 @@ class PublishedResultData
             'student_id' => $record->student_id,
             'teacher_remark' => $payload['remarks']['teacher'] ?? null,
             'principal_remark' => $payload['remarks']['principal'] ?? null,
+            'ratings' => $payload['ratings'] ?? null,
         ]);
         $report->exists = true;
 
