@@ -125,7 +125,7 @@ test('a staff list is reviewed first, then registered with roles, class teachers
         ->assertSee('Register 6 Staff Members')
         ->assertSee('Administrative Staff')
         ->assertSee('"Bursar"', false)
-        ->assertDontSee('Mrs.');
+        ->assertDontSee('Mrs. Ngozi'); // the title comes off her name (the admin's own made-up name may have one)
 
     $response = $this->actingAs($this->admin)->post(route('staff.import.store', ['token' => $token]));
     $response->assertRedirect(route('staff.import.summary', ['token' => $token]));

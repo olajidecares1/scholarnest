@@ -64,6 +64,8 @@ return [
                 'Bible Story / CRS',
                 'Moral Instruction',
                 'Handwriting',
+                'Art/Craft',
+                'Affective/Psychological Development',
             ],
         ],
 
@@ -262,6 +264,8 @@ return [
         'Bible Story / CRS' => ['category' => 'arts', 'aliases' => ['Bible Story', 'Bible Knowledge', 'Bible Story/CRS']],
         'Moral Instruction' => ['category' => 'general', 'aliases' => ['Moral Instructions']],
         'Handwriting' => ['category' => 'general', 'aliases' => ['Hand Writing']],
+        'Art/Craft' => ['category' => 'arts', 'aliases' => ['Art and Craft', 'Arts and Crafts', 'Art and Crafts', 'Arts and Craft', 'Arts/Crafts', 'Art/Crafts', 'Craft']],
+        'Affective/Psychological Development' => ['category' => 'general', 'aliases' => ['Affective and Psychological Development', 'Affective/Psychomotor Development', 'Affective Development', 'Psychological Development', 'Affective Domain']],
         'Number Work' => ['category' => 'general', 'aliases' => ['Number Works']],
         'Letter Work' => ['category' => 'general', 'aliases' => ['Letter Works']],
         'Science' => ['category' => 'science', 'aliases' => []],

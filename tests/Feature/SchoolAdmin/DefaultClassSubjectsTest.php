@@ -27,6 +27,7 @@ beforeEach(function () {
 const RECEPTION_SUBJECTS = [
     'Numeracy', 'Literacy', 'Pre-Science', 'Protective Measures', 'Safety Measures',
     'Health Habits', 'Social Habits', 'Bible Story / CRS', 'Moral Instruction', 'Handwriting',
+    'Art/Craft', 'Affective/Psychological Development',
 ];
 
 const NURSERY_1_SUBJECTS = [
@@ -234,4 +235,28 @@ test('the students list numbers each student down the page, continuing across pa
         ->assertOk()
         ->assertSee('S/N')
         ->assertSeeInOrder(['>1<', 'Ada Bello', '>2<', 'Tunde Adebayo', '>3<', 'Zainab Bello'], false);
+});
+
+test('Reception, KG 1, KG 2 and Crèche take Art/Craft and Affective/Psychological Development by default, however the class is written', function (string $class) {
+    $level = AcademicLevel::factory()->create(['school_id' => $this->school->id, 'name' => 'KG/Creche']);
+    SchoolClass::factory()->create(['school_id' => $this->school->id, 'academic_level_id' => $level->id, 'name' => $class]);
+
+    DefaultClassSubjects::ensureFor($this->school);
+
+    expect($this->school->offeredSubjectsFor($class)->all())->toBe(RECEPTION_SUBJECTS)
+        ->toContain('Art/Craft')
+        ->toContain('Affective/Psychological Development');
+})->with(['Reception', 'KG 1', 'KG 2', 'Crèche', 'CRÈCHE', 'Creche']);
+
+test('a class already offering Arts and Crafts keeps its own, and is not given Art/Craft twice', function () {
+    $level = AcademicLevel::factory()->create(['school_id' => $this->school->id, 'name' => 'KG/Creche']);
+    SchoolClass::factory()->create(['school_id' => $this->school->id, 'academic_level_id' => $level->id, 'name' => 'KG 1']);
+    $own = Subject::factory()->create(['name' => 'Arts and Crafts']);
+    SubjectOffering::factory()->create(['school_id' => $this->school->id, 'class_name' => 'KG 1', 'subject_id' => $own->id]);
+
+    DefaultClassSubjects::ensureFor($this->school);
+
+    $subjects = $this->school->offeredSubjectsFor('KG 1');
+    expect($subjects)->toContain('Arts and Crafts')->not->toContain('Art/Craft')
+        ->and($subjects)->toContain('Affective/Psychological Development');
 });
