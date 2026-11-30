@@ -260,3 +260,20 @@ test('a class already offering Arts and Crafts keeps its own, and is not given A
     expect($subjects)->toContain('Arts and Crafts')->not->toContain('Art/Craft')
         ->and($subjects)->toContain('Affective/Psychological Development');
 });
+
+test('a KG class that had only the old ten subjects shows Art/Craft and Affective/Psychological Development as 11 and 12 when the page is opened', function () {
+    $level = AcademicLevel::factory()->create(['school_id' => $this->school->id, 'name' => 'KG/Creche']);
+    SchoolClass::factory()->create(['school_id' => $this->school->id, 'academic_level_id' => $level->id, 'name' => 'KG 1']);
+
+    // As on the live site before this update: the first ten only.
+    foreach (array_slice(RECEPTION_SUBJECTS, 0, 10) as $name) {
+        $subject = Subject::firstOrCreate(['name' => $name], ['category' => 'general']);
+        SubjectOffering::factory()->create(['school_id' => $this->school->id, 'class_name' => 'KG 1', 'subject_id' => $subject->id, 'is_default' => true]);
+    }
+
+    $this->actingAs($this->admin)->get(route('class-subjects.index', ['class' => 'KG 1']))
+        ->assertOk()
+        ->assertSeeInOrder(['Handwriting', 'Art/Craft', 'Affective/Psychological Development']);
+
+    expect($this->school->offeredSubjectsFor('KG 1')->all())->toBe(RECEPTION_SUBJECTS);
+});
