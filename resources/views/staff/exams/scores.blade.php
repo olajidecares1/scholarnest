@@ -29,7 +29,7 @@
         >
             <div class="border-b border-gray-100 p-6 dark:border-gray-700">
                 <h2 class="text-sm font-bold text-gray-900 dark:text-white">{{ $subject->name }} &middot; Total {{ $subject->max_score }}</h2>
-                <small class="field-hint mt-0.5">Enter Test (/{{ $subject->testMaxScore() }}) and Exam (/{{ $subject->examMaxScore() }}) for each student. Leave both blank to skip a student.</small>
+                <small class="field-hint mt-0.5">Enter Test (/{{ $subject->testMaxScore() }}) and Exam (/{{ $subject->examMaxScore() }}) for each student. Scores save automatically: enter the test now and come back for the exam later.</small>
 
                 <div class="relative mt-4 max-w-xs">
                     <i class="fa-solid fa-magnifying-glass pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-[14px] leading-none" aria-hidden="true"></i>

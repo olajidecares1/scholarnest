@@ -5,12 +5,12 @@ namespace App\Http\Controllers\Staff;
 use App\Enums\ExamTerm;
 use App\Http\Controllers\Controller;
 use App\Models\Examination;
-use App\Models\ExaminationScore;
 use App\Models\ExaminationSubject;
 use App\Models\School;
 use App\Models\Staff;
 use App\Models\Student;
 use App\Services\ExaminationSubjectSync;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -295,7 +295,7 @@ class ExaminationController extends Controller
         ]);
     }
 
-    public function update(Request $request, School $school, Examination $examination, ExaminationSubject $subject): RedirectResponse
+    public function update(Request $request, School $school, Examination $examination, ExaminationSubject $subject): RedirectResponse|JsonResponse
     {
         $this->authorizeSubject($request, $examination, $subject);
 
@@ -330,6 +330,12 @@ class ExaminationController extends Controller
                 ],
             );
             $saved++;
+        }
+
+        // Saved as the teacher types (the score grid's autosave): the page
+        // stays put and says when.
+        if ($request->expectsJson()) {
+            return response()->json(['saved' => $saved, 'at' => now()->format('g:i a')]);
         }
 
         // Back to the same class, year, term and subject, ready for the next.

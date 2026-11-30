@@ -11,7 +11,14 @@
      own grade bands, the browser is showing its working, not deciding it.
 
      Shared by the School Admin's page and the teacher's, because a teacher and
-     an administrator entering the same marks must produce the same result. --}}
+     an administrator entering the same marks must produce the same result.
+
+     Scores SAVE AUTOMATICALLY as they are typed: each student's two boxes go
+     to the same save action, in the background, a moment after the typing
+     stops, so a teacher can enter the test in week 7, leave the exam blank,
+     and come back in week 10 for the exam. Anything waiting is sent before
+     the page is left or the phone switches app. Save Scores still works, as
+     before, for anyone who wants to press it. --}}
 @props([
     'school',
     'examination',
@@ -47,6 +54,91 @@
     x-data="{
         bands: @js($bands),
         max: {{ (float) $subject->max_score }},
+
+        // Autosave: students waiting to go, by id, with both their boxes.
+        action: @js($action),
+        method: @js(strtoupper($method)),
+        pending: {},
+        timer: null,
+        state: 'idle',      // idle | waiting | saving | saved | offline | error
+        savedAt: null,
+        error: null,
+        blank(value) {
+            return value === null || value === '' || Number.isNaN(value) ? null : value
+        },
+        queue(id, test, exam) {
+            this.pending[id] = { test: this.blank(test), exam: this.blank(exam) }
+            this.state = 'waiting'
+            clearTimeout(this.timer)
+            this.timer = setTimeout(() => this.flush(), 1200)
+        },
+        async flush(leaving = false) {
+            clearTimeout(this.timer)
+            const batch = this.pending
+            const ids = Object.keys(batch)
+
+            if (ids.length === 0) {
+                return
+            }
+
+            this.pending = {}
+            this.state = 'saving'
+
+            const body = { test_scores: {}, exam_scores: {} }
+            ids.forEach((id) => {
+                body.test_scores[id] = batch[id].test
+                body.exam_scores[id] = batch[id].exam
+            })
+
+            const retry = (message) => {
+                // Put them back, unless newer typing has replaced them.
+                this.pending = { ...batch, ...this.pending }
+                this.state = 'error'
+                this.error = message
+                if (! leaving) {
+                    this.timer = setTimeout(() => this.flush(), 8000)
+                }
+            }
+
+            try {
+                const response = await fetch(this.action, {
+                    method: this.method,
+                    keepalive: leaving,
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-TOKEN': @js(csrf_token()),
+                    },
+                    body: JSON.stringify(body),
+                })
+
+                if (response.headers.get('X-Offline-Queued') === '1') {
+                    // No connection: kept on this device by the app's offline
+                    // mode, and sent to the school by itself once back online.
+                    this.state = Object.keys(this.pending).length ? 'waiting' : 'offline'
+                    this.error = null
+                } else if (response.ok) {
+                    this.state = Object.keys(this.pending).length ? 'waiting' : 'saved'
+                    this.error = null
+                    this.savedAt = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+                } else if (response.status === 422) {
+                    const json = await response.json().catch(() => ({}))
+                    this.state = 'error'
+                    this.error = Object.values(json.errors ?? {})[0]?.[0] ?? 'A score is not valid. Check the boxes.'
+                } else if (response.status === 419) {
+                    retry('Your session has timed out. Reload the page, then carry on: what you typed is still on the page.')
+                    clearTimeout(this.timer)
+                } else {
+                    retry('Not saved yet. Trying again…')
+                }
+            } catch (e) {
+                retry('Not saved yet: no connection. Trying again…')
+            }
+        },
+        get unsaved() {
+            return Object.keys(this.pending).length > 0 || this.state === 'saving'
+        },
         percentage(test, exam) {
             if (test === null && exam === null) {
                 return null
@@ -66,7 +158,28 @@
             return this.bands.find((band) => percentage >= band.min && percentage < band.max + 1) ?? null
         },
     }"
+    x-on:beforeunload.window="if (unsaved) { flush(true); $event.preventDefault(); $event.returnValue = '' }"
+    x-on:visibilitychange.document="if (document.visibilityState === 'hidden') flush(true)"
 >
+    {{-- Whether what was typed is saved. --}}
+    <div class="flex items-center gap-2 border-b border-gray-100 px-6 py-2.5 text-xs font-semibold dark:border-gray-700" aria-live="polite">
+        <template x-if="state === 'idle'">
+            <span class="text-gray-700 dark:text-gray-300"><i class="fa-solid fa-cloud mr-1" aria-hidden="true"></i>Scores save automatically as you type. Enter the test now and come back for the exam later.</span>
+        </template>
+        <template x-if="state === 'waiting' || state === 'saving'">
+            <span class="text-gray-700 dark:text-gray-300"><i class="fa-solid fa-spinner fa-spin mr-1" aria-hidden="true"></i>Saving…</span>
+        </template>
+        <template x-if="state === 'saved'">
+            <span class="text-green-700 dark:text-green-400"><i class="fa-solid fa-circle-check mr-1" aria-hidden="true"></i>All changes saved<span x-show="savedAt" x-text="' at ' + savedAt"></span>. You can come back any time to add the exam scores.</span>
+        </template>
+        <template x-if="state === 'offline'">
+            <span class="text-amber-700 dark:text-amber-300"><i class="fa-solid fa-wifi mr-1" aria-hidden="true"></i>No connection: saved on this device. It will be sent to the school by itself when you are back online.</span>
+        </template>
+        <template x-if="state === 'error'">
+            <span class="text-red-700 dark:text-red-400"><i class="fa-solid fa-triangle-exclamation mr-1" aria-hidden="true"></i><span x-text="error"></span></span>
+        </template>
+    </div>
+
     {{-- Subject by subject, without going back to the examination first. The
          teacher finishes one, picks the next, and carries on. --}}
     @if ($examination->subjects->count() > 1)
@@ -125,6 +238,7 @@
                         <tr
                             class="transition-colors duration-200 hover:bg-gray-50 dark:hover:bg-gray-700"
                             x-data="{ test: {{ $score?->test_score ?? 'null' }}, exam: {{ $score?->exam_score ?? 'null' }} }"
+                            x-init="$watch('test', () => queue({{ $student->id }}, test, exam)); $watch('exam', () => queue({{ $student->id }}, test, exam))"
                         >
                             <td class="w-12 px-4 py-3 tabular-nums text-gray-500 dark:text-gray-400">{{ $loop->iteration }}</td>
                             <td class="px-6 py-3">
@@ -160,9 +274,13 @@
 
                             {{-- Not an input. Nothing below is. --}}
                             <td class="score-stat px-4 py-3 font-bold text-gray-900 dark:text-white" x-text="test === null && exam === null ? 'N/A' : (Number(test) || 0) + (Number(exam) || 0)"></td>
-                            <td class="score-stat px-4 py-3 text-gray-600 dark:text-gray-300" x-text="percentage(test, exam) === null ? 'N/A' : percentage(test, exam).toFixed(1) + '%'"></td>
-                            <td class="score-stat px-4 py-3 font-bold text-gray-900 dark:text-white" x-text="band(test, exam)?.letter ?? 'N/A'"></td>
-                            <td class="score-remark px-4 py-3 text-gray-600 dark:text-gray-300" x-text="band(test, exam)?.description || 'N/A'"></td>
+                            {{-- Test in, exam not yet (week 7 of 10): no grade from half the marks. --}}
+                            <td class="score-stat px-4 py-3 text-gray-600 dark:text-gray-300" x-text="blank(exam) === null && blank(test) !== null ? '—' : (percentage(test, exam) === null ? 'N/A' : percentage(test, exam).toFixed(1) + '%')"></td>
+                            <td class="score-stat px-4 py-3 font-bold text-gray-900 dark:text-white" x-text="blank(exam) === null && blank(test) !== null ? '—' : (band(test, exam)?.letter ?? 'N/A')"></td>
+                            <td class="score-remark px-4 py-3 text-gray-600 dark:text-gray-300">
+                                <span x-show="blank(exam) === null && blank(test) !== null" class="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">Exam pending</span>
+                                <span x-show="! (blank(exam) === null && blank(test) !== null)" x-text="band(test, exam)?.description || 'N/A'"></span>
+                            </td>
                         </tr>
                     @empty
                         <tr>
@@ -178,11 +296,11 @@
         @if ($students->isNotEmpty())
             <div class="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 p-6 dark:border-gray-700">
                 <small class="field-hint">
+                    Scores save automatically. Enter the test now and the exam later: a student with only a test score shows Exam pending.
                     Total, percentage, grade and remark are worked out from the two scores and cannot be typed.
-                    Leave both blank to skip a student.
                 </small>
 
-                <button type="submit" class="btn rounded-[8px] bg-blue-600 px-6 py-2.5 text-sm font-semibold text-white transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-blue-700 hover:shadow-md">
+                <button type="submit" x-on:click="clearTimeout(timer); pending = {}; state = 'idle'" class="btn rounded-[8px] bg-blue-600 px-6 py-2.5 text-sm font-semibold text-white transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-blue-700 hover:shadow-md">
                     <i class="fa-solid fa-floppy-disk btn-icon" aria-hidden="true"></i>
                     Save Scores
                 </button>

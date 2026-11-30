@@ -13,6 +13,7 @@ use App\Services\ExaminationResultCalculator;
 use App\Services\ExaminationSubjectSync;
 use App\Services\ReportCardData;
 use App\Support\AcademicSession;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -291,7 +292,7 @@ class ExaminationController extends Controller
         ]);
     }
 
-    public function storeScores(Request $request, ExaminationSubject $subject): RedirectResponse
+    public function storeScores(Request $request, ExaminationSubject $subject): RedirectResponse|JsonResponse
     {
         $this->authorizeSubject($subject);
 
@@ -333,6 +334,11 @@ class ExaminationController extends Controller
                 ],
             );
             $saved++;
+        }
+
+        // Saved as the School Admin types (the score grid's autosave).
+        if ($request->expectsJson()) {
+            return response()->json(['saved' => $saved, 'at' => now()->format('g:i a')]);
         }
 
         return redirect()->route('examinations.show', $subject->examination)->with('status', "Saved scores for {$saved} student(s) in {$subject->name}.");
