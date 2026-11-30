@@ -19,6 +19,8 @@ use App\Models\TeacherAssignment;
 use App\Models\User;
 use App\Services\ResultTokenIssuer;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
+use Smalot\PdfParser\Parser;
 
 /*
  * Class teachers managing exam tokens for their own class, in the staff
@@ -292,4 +294,66 @@ test('a class teacher cannot delete another class\'s tokens', function () {
         ->assertSessionHasErrors('students');
 
     expect($theirs->fresh())->not->toBeNull();
+});
+
+test('the labelled token slips work for every school: any plan, with or without a logo, long names and admission numbers', function () {
+    Storage::fake('public');
+
+    // A see-through PNG logo: the kind that once broke PDFs on the live server.
+    $image = imagecreatetruecolor(120, 120);
+    imagesavealpha($image, true);
+    imagefill($image, 0, 0, imagecolorallocatealpha($image, 0, 0, 0, 127));
+    imagefilledellipse($image, 60, 60, 90, 90, imagecolorallocatealpha($image, 200, 30, 30, 20));
+    ob_start();
+    imagepng($image);
+    Storage::disk('public')->put('schools/crest.png', ob_get_clean());
+
+    $schools = [
+        [PlanKey::Basic, 'Debfun Schools', null, 'Debfun-2026/2027-PRY-253'],
+        [PlanKey::Standard, 'Triple Glory International Nursery, Primary and Secondary Academy', 'schools/crest.png', 'TGA/2026/2027/SS3/SCIENCE/0001'],
+        [PlanKey::Exclusive, 'Riverside College', 'schools/crest.png', 'RC-001'],
+    ];
+
+    $made = [];
+
+    foreach ($schools as [$key, $name, $logo, $admission]) {
+        $school = School::factory()->create(['name' => $name, 'logo_path' => $logo, 'result_link_enabled' => true]);
+        $plan = Plan::where('key', $key)->first() ?? Plan::factory()->create(['key' => $key]);
+        Subscription::factory()->create(['school_id' => $school->id, 'plan_id' => $plan->id, 'status' => SubscriptionStatus::Active]);
+        $admin = User::factory()->create(['role' => UserRole::SchoolAdmin, 'school_id' => $school->id]);
+        $teacher = Staff::factory()->create(['school_id' => $school->id, 'role' => StaffRole::Teacher]);
+        TeacherAssignment::factory()->create(['school_id' => $school->id, 'staff_id' => $teacher->id, 'class_name' => 'Primary 2', 'type' => TeacherAssignmentType::ClassTeacher]);
+        $exam = Examination::factory()->create(['school_id' => $school->id, 'class_name' => 'Primary 2', 'session' => $school->currentSession(), 'term' => 'first']);
+        $pupil = Student::factory()->create(['school_id' => $school->id, 'class_name' => 'Primary 2', 'is_active' => true, 'first_name' => 'Pupil', 'last_name' => "of {$name}", 'admission_number' => $admission]);
+
+        $this->actingAs($admin)->post(route('result-pins.class-teachers.toggle'));
+        $this->actingAs($teacher, 'staff')->post(route('staff.tokens.generate', [$school, $exam]));
+
+        $pdf = $this->actingAs($teacher, 'staff')->get(route('staff.tokens.print', [$school, $exam, 'download' => 1]))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf')
+            ->getContent();
+
+        $made[] = [$school, $pupil, ResultCheckingPin::where('bound_student_id', $pupil->id)->sole()->plainToken(), $pdf];
+    }
+
+    foreach ($made as $i => [$school, $pupil, $token, $pdf]) {
+        $text = implode("\n", array_map(fn ($page) => $page->getText(), (new Parser)->parseContent($pdf)->getPages()));
+        $flat = preg_replace('/\s+/', '', $text);
+
+        // Its own school, pupil, labels, token and result link.
+        expect($flat)->toContain(preg_replace('/\s+/', '', strtoupper($school->name)))
+            ->toContain(preg_replace('/\s+/', '', $pupil->admission_number))
+            ->toContain($token)
+            ->toContain(preg_replace('/\s+/', '', $school->resultLinkUrl()))
+            ->and(strtoupper($text))->toContain('ADMISSION NO.')->toContain('EXAM TOKEN')->toContain('CLASS');
+
+        // Never another school's pupils or tokens.
+        foreach ($made as $j => [$other, $otherPupil, $otherToken]) {
+            if ($i !== $j) {
+                expect($flat)->not->toContain($otherToken)
+                    ->not->toContain(preg_replace('/\s+/', '', $otherPupil->admission_number));
+            }
+        }
+    }
 });
