@@ -14,6 +14,7 @@ use App\Models\Student;
 use App\Services\ResultDetails\ResultDetailsSender;
 use App\Services\ResultTokenIssuer;
 use App\Support\AcademicSession;
+use App\Support\TokenSlips;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -34,9 +35,6 @@ use Symfony\Component\HttpFoundation\Response;
 class ResultTokenController extends Controller
 {
     use ScopesToClassTeacher;
-
-    /** Pupils per A4 page of the class's token list. */
-    private const ROWS_PER_PAGE = 20;
 
     public function __construct(
         private readonly ResultTokenIssuer $issuer,
@@ -279,7 +277,7 @@ class ResultTokenController extends Controller
             'school' => $school,
             'session' => $examination->session,
             'term' => $examination->term,
-            'pages' => $tokens->chunk(self::ROWS_PER_PAGE)->values(),
+            'pages' => $tokens->chunk(TokenSlips::PER_PAGE)->values(),
             'total' => $tokens->count(),
             'resultLinkUrl' => $school->resultLinkUrl(),
             'classLabel' => $examination->class_name,

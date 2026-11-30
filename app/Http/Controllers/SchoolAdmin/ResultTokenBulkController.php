@@ -12,6 +12,7 @@ use App\Models\ResultTokenBatch;
 use App\Models\School;
 use App\Models\Student;
 use App\Services\BulkResultTokenGenerator;
+use App\Support\TokenSlips;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -45,12 +46,6 @@ class ResultTokenBulkController extends Controller
 
     /** The most students one run will take. Comfortably a whole school. */
     private const MAX_STUDENTS = 3000;
-
-    /**
-     * Rows on one A4 page of the printout. The brief asks for at least 15;
-     * 25 still leaves every name and token in large, clear type.
-     */
-    public const ROWS_PER_PAGE = 25;
 
     public function __construct(private readonly BulkResultTokenGenerator $generator) {}
 
@@ -252,7 +247,7 @@ class ResultTokenBulkController extends Controller
             'school' => $school,
             'session' => $session,
             'term' => $term,
-            'pages' => $tokens->chunk(self::ROWS_PER_PAGE)->values(),
+            'pages' => $tokens->chunk(TokenSlips::PER_PAGE)->values(),
             'total' => $tokens->count(),
             'resultLinkUrl' => $school->resultLinkUrl(),
             'classLabel' => $validated['class_name'] ?? null,

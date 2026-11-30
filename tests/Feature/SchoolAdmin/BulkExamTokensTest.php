@@ -254,10 +254,15 @@ test('the A4 printout carries at least 15 students a page and continues onto fur
 
     $pages = pdfPages($response->getContent());
 
-    // 49 students at 25 a page: two pages, the first one full.
-    expect($pages)->toHaveCount(2)
-        ->and($pages[0])->toContain('Page 1 of 2')
-        ->and($pages[1])->toContain('Page 2 of 2');
+    // 49 students at 16 slips a page: four pages.
+    expect($pages)->toHaveCount(4)
+        ->and($pages[0])->toContain('Page 1 of 4')
+        ->and($pages[3])->toContain('Page 4 of 4');
+
+    // Every slip says what each value is, so a cut-out slip still does.
+    expect(substr_count(strtoupper($pages[0]), 'ADMISSION NO.'))->toBe(16)
+        ->and(substr_count(strtoupper($pages[0]), 'EXAM TOKEN'))->toBeGreaterThanOrEqual(16)
+        ->and(substr_count(strtoupper($pages[0]), 'CHECK RESULT AT'))->toBe(16);
 
     $text = implode("\n", $pages);
 
@@ -268,7 +273,7 @@ test('the A4 printout carries at least 15 students a page and continues onto fur
 
     // At least fifteen students' tokens on the first page.
     $onFirst = $batch->tokens->filter(fn ($pin) => str_contains($pages[0], $pin->plainToken()))->count();
-    expect($onFirst)->toBeGreaterThanOrEqual(15)->toBe(25);
+    expect($onFirst)->toBeGreaterThanOrEqual(15)->toBe(16);
 
     expect(AuditLog::where('action', 'result-token.printed')->exists())->toBeTrue();
 });

@@ -65,7 +65,7 @@
             </div>
             <div class="rounded-[10px] border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800">
                 <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500">A4 pages</p>
-                <p class="mt-1 text-2xl font-bold text-gray-900 dark:text-white">{{ (int) ceil($tokens->count() / \App\Http\Controllers\SchoolAdmin\ResultTokenBulkController::ROWS_PER_PAGE) }}</p>
+                <p class="mt-1 text-2xl font-bold text-gray-900 dark:text-white">{{ (int) ceil($tokens->count() / \App\Support\TokenSlips::PER_PAGE) }}</p>
             </div>
             <div class="rounded-[10px] border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800">
                 <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500">Term</p>
@@ -84,7 +84,7 @@
              or downloads it. --}}
         <div class="rounded-[10px] border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
             <h2 class="text-sm font-bold text-gray-900 dark:text-white">Print tokens</h2>
-            <small class="field-hint mt-0.5">A4, {{ \App\Http\Controllers\SchoolAdmin\ResultTokenBulkController::ROWS_PER_PAGE }} students per page: name, admission number, class and token.</small>
+            <small class="field-hint mt-0.5">A4, {{ \App\Support\TokenSlips::PER_PAGE }} students per page, each on its own labelled slip to cut out: name, admission number, class, token and the result link.</small>
 
             <div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
                 {{-- Everything --}}
