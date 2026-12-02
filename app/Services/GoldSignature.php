@@ -67,26 +67,30 @@ class GoldSignature
      * Bumped when the rendering changes, so existing cached files are
      * regenerated rather than served forever.
      */
-    private const VERSION = 'v4';
+    private const VERSION = 'v7';
 
-    /** The height the ink is scaled to before thickening, in pixels. */
-    private const INK_HEIGHT = 120;
+    /**
+     * The height the ink is scaled to before thickening, in pixels: enough
+     * that a loop or a crossing stays crisp when the card is zoomed on a
+     * phone, not only at its printed size.
+     */
+    private const INK_HEIGHT = 200;
 
     /** The widest a signature may be at that scale, for a very long one. */
-    private const INK_MAX_WIDTH = 640;
+    private const INK_MAX_WIDTH = 1000;
 
     /**
      * The stroke width every signature is thickened to, in pixels at
-     * INK_HEIGHT: about one twentieth of the signature's height, a confident
+     * INK_HEIGHT: about one eighteenth of the signature's height, a confident
      * felt-tip line at the size a document prints it.
      */
-    private const TARGET_STROKE = 7;
+    private const TARGET_STROKE = 11;
 
     /** The most a stroke grows on each side, however thin it started. */
-    private const MAX_RADIUS = 5;
+    private const MAX_RADIUS = 8;
 
     /** Clear space around the scaled ink, so a stroke can grow into it. */
-    private const MARGIN = 8;
+    private const MARGIN = 12;
 
     private const CACHE_DIRECTORY = 'signatures/gold';
 
@@ -195,8 +199,10 @@ class GoldSignature
             $opacity = $this->opacityMap($source, $width, $height);
             [$red, $green, $blue] = $this->rgb($ownInk ? self::CLASS_TEACHER_RED : self::GOLD);
 
-            // 1. The ink alone, scaled to the standard height.
-            [$left, $top, $right, $bottom] = $this->inkBounds($opacity, $width, $height);
+            // 1. The ink alone, scaled to the standard height. Stray specks far
+            // from the signature are left out of its box: counted in, a dot in
+            // a corner made the signature a small blur in the middle.
+            [$left, $top, $right, $bottom] = $this->signatureBounds($opacity, $width, $height);
             $inkWidth = $right - $left + 1;
             $inkHeight = $bottom - $top + 1;
             $scale = min(self::INK_HEIGHT / $inkHeight, self::INK_MAX_WIDTH / $inkWidth);
@@ -216,7 +222,7 @@ class GoldSignature
             // 2. Thickened to the one stroke width, measured from the ink.
             $scaledOpacity = $this->opacityMap($scaled, $scaledWidth, $scaledHeight);
             $radius = (int) max(0, min(self::MAX_RADIUS, round((self::TARGET_STROKE - $this->strokeWidth($scaledOpacity, $scaledWidth, $scaledHeight)) / 2)));
-            $bold = $this->dilate($scaledOpacity, $scaledWidth, $scaledHeight, $radius);
+            $bold = $this->smooth($this->dilateRound($scaledOpacity, $scaledWidth, $scaledHeight, $radius), $scaledWidth, $scaledHeight);
 
             // 3. Trimmed to the thickened ink, with a little air around it.
             [$left, $top, $right, $bottom] = $this->inkBounds($bold, $scaledWidth, $scaledHeight);
@@ -264,6 +270,182 @@ class GoldSignature
                 imagedestroy($scaled);
             }
         }
+    }
+
+    /**
+     * Thickens like a round nib rather than a square one: a square growth
+     * for part of the radius, then a diamond for the rest, which together
+     * make an octagon, close enough to a circle that curves stay curves
+     * instead of turning into steps.
+     *
+     * @param  array<int, array<int, int>>  $opacity
+     * @return array<int, array<int, int>>
+     */
+    private function dilateRound(array $opacity, int $width, int $height, int $radius): array
+    {
+        if ($radius <= 0) {
+            return $opacity;
+        }
+
+        $square = (int) round($radius * 0.6);
+        $out = $square > 0 ? $this->dilate($opacity, $width, $height, $square) : $opacity;
+
+        // The diamond: one step to the four neighbours, repeated.
+        for ($step = 0; $step < $radius - $square; $step++) {
+            $next = $out;
+            for ($y = 0; $y < $height; $y++) {
+                for ($x = 0; $x < $width; $x++) {
+                    $value = $out[$y][$x];
+                    if ($x > 0 && $out[$y][$x - 1] > $value) {
+                        $value = $out[$y][$x - 1];
+                    }
+                    if ($x < $width - 1 && $out[$y][$x + 1] > $value) {
+                        $value = $out[$y][$x + 1];
+                    }
+                    if ($y > 0 && $out[$y - 1][$x] > $value) {
+                        $value = $out[$y - 1][$x];
+                    }
+                    if ($y < $height - 1 && $out[$y + 1][$x] > $value) {
+                        $value = $out[$y + 1][$x];
+                    }
+                    $next[$y][$x] = $value;
+                }
+            }
+            $out = $next;
+        }
+
+        return $out;
+    }
+
+    /**
+     * A one-pixel softening of the edge (a 3 x 3 average), so the thickened
+     * stroke has the smooth edge a pen leaves, not a hard stair-step.
+     *
+     * @param  array<int, array<int, int>>  $opacity
+     * @return array<int, array<int, int>>
+     */
+    private function smooth(array $opacity, int $width, int $height): array
+    {
+        $rows = [];
+        for ($y = 0; $y < $height; $y++) {
+            for ($x = 0; $x < $width; $x++) {
+                $rows[$y][$x] = ($opacity[$y][max(0, $x - 1)] + $opacity[$y][$x] + $opacity[$y][min($width - 1, $x + 1)]) / 3;
+            }
+        }
+
+        $out = [];
+        for ($y = 0; $y < $height; $y++) {
+            for ($x = 0; $x < $width; $x++) {
+                $out[$y][$x] = (int) round(($rows[max(0, $y - 1)][$x] + $rows[$y][$x] + $rows[min($height - 1, $y + 1)][$x]) / 3);
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * The box the signature itself occupies, leaving out stray specks.
+     *
+     * The ink is grouped into separate marks (pieces that touch). The big
+     * ones are the signature; a small mark is kept only if it sits close to
+     * them, like the dot of an i or a full stop, and dropped if it is out on
+     * its own, like a speck from a photo or a stray tap on the pad. Worked on
+     * a coarse grid (cells of a few pixels), so a large photo costs no more
+     * than a small drawing.
+     *
+     * @param  array<int, array<int, int>>  $opacity
+     * @return array{0: int, 1: int, 2: int, 3: int}
+     */
+    private function signatureBounds(array $opacity, int $width, int $height): array
+    {
+        $cell = max(1, (int) ceil(max($width, $height) / 400));
+        $columns = (int) ceil($width / $cell);
+        $rows = (int) ceil($height / $cell);
+
+        $grid = [];
+        for ($gy = 0; $gy < $rows; $gy++) {
+            for ($gx = 0; $gx < $columns; $gx++) {
+                $inked = false;
+                for ($y = $gy * $cell, $yEnd = min($height, ($gy + 1) * $cell); $y < $yEnd && ! $inked; $y++) {
+                    for ($x = $gx * $cell, $xEnd = min($width, ($gx + 1) * $cell); $x < $xEnd; $x++) {
+                        if ($opacity[$y][$x] >= 32) {
+                            $inked = true;
+                            break;
+                        }
+                    }
+                }
+                $grid[$gy][$gx] = $inked;
+            }
+        }
+
+        // The separate marks, each with its size and box (in grid cells).
+        $marks = [];
+        $seen = [];
+        for ($gy = 0; $gy < $rows; $gy++) {
+            for ($gx = 0; $gx < $columns; $gx++) {
+                if (! $grid[$gy][$gx] || isset($seen[$gy][$gx])) {
+                    continue;
+                }
+
+                $mark = ['size' => 0, 'left' => $gx, 'top' => $gy, 'right' => $gx, 'bottom' => $gy];
+                $stack = [[$gx, $gy]];
+                $seen[$gy][$gx] = true;
+
+                while ($stack !== []) {
+                    [$cx, $cy] = array_pop($stack);
+                    $mark['size']++;
+                    $mark['left'] = min($mark['left'], $cx);
+                    $mark['right'] = max($mark['right'], $cx);
+                    $mark['top'] = min($mark['top'], $cy);
+                    $mark['bottom'] = max($mark['bottom'], $cy);
+
+                    for ($dy = -1; $dy <= 1; $dy++) {
+                        for ($dx = -1; $dx <= 1; $dx++) {
+                            $nx = $cx + $dx;
+                            $ny = $cy + $dy;
+                            if ($nx >= 0 && $ny >= 0 && $nx < $columns && $ny < $rows && $grid[$ny][$nx] && ! isset($seen[$ny][$nx])) {
+                                $seen[$ny][$nx] = true;
+                                $stack[] = [$nx, $ny];
+                            }
+                        }
+                    }
+                }
+
+                $marks[] = $mark;
+            }
+        }
+
+        if ($marks === []) {
+            return $this->inkBounds($opacity, $width, $height);
+        }
+
+        // The signature proper: the marks holding a fair share of the ink.
+        $total = array_sum(array_column($marks, 'size'));
+        $core = array_values(array_filter($marks, fn (array $mark) => $mark['size'] >= 0.03 * $total));
+        $core = $core === [] ? $marks : $core;
+
+        $box = [
+            min(array_column($core, 'left')), min(array_column($core, 'top')),
+            max(array_column($core, 'right')), max(array_column($core, 'bottom')),
+        ];
+
+        // Small marks near it belong to it: the dot of an i, a full stop,
+        // small letters written beside it. Only one further away than the
+        // signature is tall is a speck.
+        $reach = max(4, $box[3] - $box[1] + 1);
+        foreach ($marks as $mark) {
+            if ($mark['right'] >= $box[0] - $reach && $mark['left'] <= $box[2] + $reach
+                && $mark['bottom'] >= $box[1] - $reach && $mark['top'] <= $box[3] + $reach) {
+                $box = [min($box[0], $mark['left']), min($box[1], $mark['top']), max($box[2], $mark['right']), max($box[3], $mark['bottom'])];
+            }
+        }
+
+        return [
+            $box[0] * $cell,
+            $box[1] * $cell,
+            min($width - 1, ($box[2] + 1) * $cell - 1),
+            min($height - 1, ($box[3] + 1) * $cell - 1),
+        ];
     }
 
     /**

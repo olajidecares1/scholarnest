@@ -140,3 +140,31 @@ test('a fine-pen signature is thickened to the same weight as a thick-pen one', 
     $ratio = inkPerRow($fine) / inkPerRow($thick);
     expect($ratio)->toBeGreaterThan(0.8)->toBeLessThan(1.25);
 });
+
+test('stray specks far from a signature are left out, so it is not shrunk into a small blur', function () {
+    $image = imagecreatetruecolor(1080, 450);
+    imagesavealpha($image, true);
+    imagealphablending($image, true);
+    imagefill($image, 0, 0, imagecolorallocatealpha($image, 0, 0, 0, 127));
+    imagesetthickness($image, 7);
+    $ink = imagecolorallocatealpha($image, 10, 20, 60, 0);
+    // The signature: about 330 x 120 in the middle of a phone-sized pad.
+    for ($t = 1; $t <= 300; $t++) {
+        imageline($image, (int) (380 + ($t - 1) * 1.1), (int) (225 + sin(($t - 1) / 9) * 45), (int) (380 + $t * 1.1), (int) (225 + sin($t / 9) * 45), $ink);
+    }
+    // ...and specks in three corners, as a photo or a stray tap leaves.
+    imagefilledellipse($image, 30, 25, 8, 8, $ink);
+    imagefilledellipse($image, 1050, 30, 6, 6, $ink);
+    imagefilledellipse($image, 40, 430, 5, 5, $ink);
+    ob_start();
+    imagepng($image);
+    Storage::disk('local')->put('signatures/specks.png', (string) ob_get_clean());
+
+    $out = imagecreatefromstring(Storage::disk('local')->get(app(GoldSignature::class)->pathFor('signatures/specks.png', ownInk: true)));
+
+    // Shaped like the signature (wider than tall, about 330:100), not like
+    // the whole pad (1080:450), and the corners are empty.
+    expect(imagesx($out) / imagesy($out))->toBeGreaterThan(2.8)
+        ->and(((imagecolorat($out, 1, 1) >> 24) & 0x7F))->toBe(127)
+        ->and(((imagecolorat($out, imagesx($out) - 2, 1) >> 24) & 0x7F))->toBe(127);
+});
