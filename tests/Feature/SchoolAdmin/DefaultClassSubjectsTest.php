@@ -79,9 +79,9 @@ test('every list comes from config/subjects.php, in result-sheet order', functio
         ->and(DefaultClassSubjects::namesForGroup('jss_1'))->toBe(JSS_1_SUBJECTS)
         ->and(DefaultClassSubjects::namesForGroup('jss_2_3'))->toBe(JSS_2_3_SUBJECTS)
         ->and(DefaultClassSubjects::namesForGroup('sss'))->toBe(SSS_GENERAL_SUBJECTS)
-        ->and(DefaultClassSubjects::namesForGroup('sss_science'))->toBe([...SSS_GENERAL_SUBJECTS, 'Physics', 'Chemistry', 'Further Mathematics'])
-        ->and(DefaultClassSubjects::namesForGroup('sss_art'))->toBe([...SSS_GENERAL_SUBJECTS, 'CRS', 'Government', 'Literature in English'])
-        ->and(DefaultClassSubjects::namesForGroup('sss_commercial'))->toBe([...SSS_GENERAL_SUBJECTS, 'Financial Accounting', 'Commerce']);
+        ->and(DefaultClassSubjects::namesForGroup('sss_science'))->toBe([...SSS_GENERAL_SUBJECTS, 'Physics', 'Chemistry', 'Further Mathematics', 'Livestock Farming', 'Marketing', 'Data Processing', 'Yoruba', 'Igbo', 'Hausa'])
+        ->and(DefaultClassSubjects::namesForGroup('sss_art'))->toBe([...SSS_GENERAL_SUBJECTS, 'CRS', 'Government', 'Literature in English', 'Marketing', 'Data Processing', 'Yoruba', 'Igbo', 'Hausa'])
+        ->and(DefaultClassSubjects::namesForGroup('sss_commercial'))->toBe([...SSS_GENERAL_SUBJECTS, 'Financial Accounting', 'Commerce', 'Marketing', 'Yoruba', 'Igbo', 'Hausa']);
 });
 
 test('a newly set up school has the default subjects for every class, with nothing for the admin to do', function () {
@@ -99,9 +99,9 @@ test('a newly set up school has the default subjects for every class, with nothi
         'JSS 1' => JSS_1_SUBJECTS,
         'JSS 2' => JSS_2_3_SUBJECTS,
         'JSS 3' => JSS_2_3_SUBJECTS,
-        'SS 1 Science' => [...SSS_GENERAL_SUBJECTS, 'Physics', 'Chemistry', 'Further Mathematics'],
-        'SS 2 Art' => [...SSS_GENERAL_SUBJECTS, 'CRS', 'Government', 'Literature in English'],
-        'SS 3 Commercial' => [...SSS_GENERAL_SUBJECTS, 'Financial Accounting', 'Commerce'],
+        'SS 1 Science' => [...SSS_GENERAL_SUBJECTS, 'Physics', 'Chemistry', 'Further Mathematics', 'Livestock Farming', 'Marketing', 'Data Processing', 'Yoruba', 'Igbo', 'Hausa'],
+        'SS 2 Art' => [...SSS_GENERAL_SUBJECTS, 'CRS', 'Government', 'Literature in English', 'Marketing', 'Data Processing', 'Yoruba', 'Igbo', 'Hausa'],
+        'SS 3 Commercial' => [...SSS_GENERAL_SUBJECTS, 'Financial Accounting', 'Commerce', 'Marketing', 'Yoruba', 'Igbo', 'Hausa'],
     ];
 
     foreach ($expected as $class => $subjects) {
@@ -144,7 +144,7 @@ test('a class added later starts with its default subjects', function (string $l
     ['Primary', 'Primary 4B', ['Mathematics', 'English', 'BST', 'RNV', 'CCA', 'History', 'Phonics', 'Music', 'French', 'Computer', 'Yoruba', 'Igbo', 'Quantitative Reasoning', 'Verbal Reasoning', 'Handwriting']],
     ['JSS', 'JSS 1 Gold', JSS_1_SUBJECTS],
     ['Junior Secondary', 'Year 8', JSS_2_3_SUBJECTS],
-    ['SSS', 'SS 2 Science', [...SSS_GENERAL_SUBJECTS, 'Physics', 'Chemistry', 'Further Mathematics']],
+    ['SSS', 'SS 2 Science', [...SSS_GENERAL_SUBJECTS, 'Physics', 'Chemistry', 'Further Mathematics', 'Livestock Farming', 'Marketing', 'Data Processing', 'Yoruba', 'Igbo', 'Hausa']],
 ]);
 
 test('an SS class takes its department from its stream when its name does not say', function () {
@@ -158,7 +158,7 @@ test('an SS class takes its department from its stream when its name does not sa
 
     DefaultClassSubjects::ensureForClass($class);
 
-    expect($this->school->offeredSubjectsFor('SS 1 Gold')->all())->toBe([...SSS_GENERAL_SUBJECTS, 'Financial Accounting', 'Commerce']);
+    expect($this->school->offeredSubjectsFor('SS 1 Gold')->all())->toBe([...SSS_GENERAL_SUBJECTS, 'Financial Accounting', 'Commerce', 'Marketing', 'Yoruba', 'Igbo', 'Hausa']);
 });
 
 test('a class the platform does not recognise gets no default subjects', function () {
@@ -276,4 +276,67 @@ test('a KG class that had only the old ten subjects shows Art/Craft and Affectiv
         ->assertSeeInOrder(['Handwriting', 'Art/Craft', 'Affective/Psychological Development']);
 
     expect($this->school->offeredSubjectsFor('KG 1')->all())->toBe(RECEPTION_SUBJECTS);
+});
+
+test('SS Science, Art and Commercial classes take their new default subjects, however the class is written', function (string $science, string $art, string $commercial) {
+    $level = AcademicLevel::factory()->create(['school_id' => $this->school->id, 'name' => 'SSS']);
+    foreach ([$science, $art, $commercial] as $name) {
+        SchoolClass::factory()->create(['school_id' => $this->school->id, 'academic_level_id' => $level->id, 'name' => $name]);
+    }
+
+    DefaultClassSubjects::ensureFor($this->school);
+
+    expect($this->school->offeredSubjectsFor($science)->all())->toContain('Livestock Farming', 'Marketing', 'Data Processing', 'Yoruba', 'Igbo', 'Hausa')
+        ->and($this->school->offeredSubjectsFor($art)->all())->toContain('Marketing', 'Data Processing', 'Yoruba', 'Igbo', 'Hausa')->not->toContain('Livestock Farming')
+        ->and($this->school->offeredSubjectsFor($commercial)->all())->toContain('Marketing', 'Yoruba', 'Igbo', 'Hausa')->not->toContain('Livestock Farming')->not->toContain('Data Processing');
+})->with([
+    ['SS 1 Science', 'SS 1 Art', 'SS 1 Commercial'],
+    ['SSS 2 Science', 'SSS 2 Arts', 'SSS 2 Commercial'],
+    ['SS3 Sciences', 'SS3 Art', 'SS3 Commercial'],
+    ['SS 1A (Science)', 'SS 1B (Art)', 'SS 1C (Commercial)'],
+]);
+
+test('a class already offering Yoruba Language keeps its own, and is not given Yoruba twice', function () {
+    $level = AcademicLevel::factory()->create(['school_id' => $this->school->id, 'name' => 'SSS']);
+    SchoolClass::factory()->create(['school_id' => $this->school->id, 'academic_level_id' => $level->id, 'name' => 'SS 2 Art']);
+    $own = Subject::factory()->create(['name' => 'Yoruba Language']);
+    SubjectOffering::factory()->create(['school_id' => $this->school->id, 'class_name' => 'SS 2 Art', 'subject_id' => $own->id]);
+
+    DefaultClassSubjects::ensureFor($this->school);
+
+    expect($this->school->offeredSubjectsFor('SS 2 Art')->all())->toContain('Yoruba Language', 'Igbo', 'Hausa')
+        ->not->toContain('Yoruba');
+});
+
+test('a science class already offering Animal Husbandry keeps its own, and is not given Livestock Farming twice', function () {
+    $level = AcademicLevel::factory()->create(['school_id' => $this->school->id, 'name' => 'SSS']);
+    SchoolClass::factory()->create(['school_id' => $this->school->id, 'academic_level_id' => $level->id, 'name' => 'SS 1 Science']);
+    $own = Subject::factory()->create(['name' => 'Animal Husbandry']);
+    SubjectOffering::factory()->create(['school_id' => $this->school->id, 'class_name' => 'SS 1 Science', 'subject_id' => $own->id]);
+
+    DefaultClassSubjects::ensureFor($this->school);
+
+    expect($this->school->offeredSubjectsFor('SS 1 Science')->all())->toContain('Animal Husbandry', 'Marketing', 'Data Processing')
+        ->not->toContain('Livestock Farming');
+});
+
+test('the update adds the new subjects to SS Science, Art and Commercial classes of schools already on the platform', function () {
+    $level = AcademicLevel::factory()->create(['school_id' => $this->school->id, 'name' => 'SSS']);
+    $new = ['Livestock Farming', 'Marketing', 'Data Processing', 'Yoruba', 'Igbo', 'Hausa'];
+
+    // As on the live site before this update: each list without them.
+    foreach (['SS 2 Science' => 'sss_science', 'SS 2 Art' => 'sss_art', 'SS 2 Commercial' => 'sss_commercial'] as $class => $group) {
+        SchoolClass::factory()->create(['school_id' => $this->school->id, 'academic_level_id' => $level->id, 'name' => $class]);
+
+        foreach (array_diff(DefaultClassSubjects::namesForGroup($group), $new) as $name) {
+            $subject = Subject::firstOrCreate(['name' => $name], ['category' => 'general']);
+            SubjectOffering::factory()->create(['school_id' => $this->school->id, 'class_name' => $class, 'subject_id' => $subject->id, 'is_default' => true]);
+        }
+    }
+
+    (require database_path('migrations/2026_12_02_170000_more_default_ss_subjects.php'))->up();
+
+    expect($this->school->offeredSubjectsFor('SS 2 Science')->all())->toContain(...$new)
+        ->and($this->school->offeredSubjectsFor('SS 2 Art')->all())->toContain('Marketing', 'Data Processing', 'Yoruba', 'Igbo', 'Hausa')
+        ->and($this->school->offeredSubjectsFor('SS 2 Commercial')->all())->toContain('Marketing', 'Yoruba', 'Igbo', 'Hausa');
 });

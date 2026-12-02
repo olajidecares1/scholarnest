@@ -228,6 +228,12 @@ return [
                 'Physics',
                 'Chemistry',
                 'Further Mathematics',
+                'Livestock Farming',
+                'Marketing',
+                'Data Processing',
+                'Yoruba',
+                'Igbo',
+                'Hausa',
             ],
         ],
 
@@ -238,6 +244,11 @@ return [
                 'CRS',
                 'Government',
                 'Literature in English',
+                'Marketing',
+                'Data Processing',
+                'Yoruba',
+                'Igbo',
+                'Hausa',
             ],
         ],
 
@@ -247,6 +258,10 @@ return [
             'subjects' => [
                 'Financial Accounting',
                 'Commerce',
+                'Marketing',
+                'Yoruba',
+                'Igbo',
+                'Hausa',
             ],
         ],
 
@@ -309,6 +324,7 @@ return [
         'PHE' => ['category' => 'science', 'aliases' => ['Physical and Health Education', 'Physical & Health Education']],
         'Fashion Design' => ['category' => 'general', 'aliases' => ['Fashion Design and Garment Making']],
         'Yoruba' => ['category' => 'arts', 'aliases' => ['Yoruba Language']],
+        'Hausa' => ['category' => 'arts', 'aliases' => ['Hausa Language']],
         'ICT' => ['category' => 'science', 'aliases' => ['Information and Communication Technology', 'Information & Communication Technology']],
         'Home Economics' => ['category' => 'general', 'aliases' => ['Home Econs']],
         // JSS 2 & 3 also take these as single subjects.
@@ -324,6 +340,9 @@ return [
         'Physics' => ['category' => 'science', 'aliases' => []],
         'Chemistry' => ['category' => 'science', 'aliases' => []],
         'Further Mathematics' => ['category' => 'science', 'aliases' => ['Further Maths']],
+        'Livestock Farming' => ['category' => 'science', 'aliases' => ['Livestock', 'Live Stock', 'Live Stock Farming', 'Livestock Production', 'Animal Husbandry']],
+        'Marketing' => ['category' => 'commercial', 'aliases' => []],
+        'Data Processing' => ['category' => 'science', 'aliases' => ['Data Processing (DP)']],
         'Government' => ['category' => 'arts', 'aliases' => []],
         'Literature in English' => ['category' => 'arts', 'aliases' => ['Literature', 'Literature-in-English']],
         'Financial Accounting' => ['category' => 'commercial', 'aliases' => ['Accounting']],
