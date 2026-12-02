@@ -306,6 +306,11 @@ Route::name('results.')->group(function () {
     Route::get(R::uri('results.student'), [ResultArchiveController::class, 'student'])->name('student');
     Route::get(R::uri('results.show').'/{examination}/{student}', [ResultController::class, 'show'])->name('show');
     Route::put(R::uri('results.remarks').'/{examination}/{student}', [ResultController::class, 'updateRemarks'])->name('remarks');
+    // Behaviour and skills ratings, and the admin's own list of Class
+    // Teacher's comments to pick from: as on a class teacher's Report Cards.
+    Route::put(R::uri('results.ratings').'/{examination}/{student}', [ResultController::class, 'updateRatings'])->middleware('throttle:240,1')->name('ratings');
+    Route::post(R::uri('results.saved-remarks'), [ResultController::class, 'keepRemark'])->name('saved-remarks.store');
+    Route::delete(R::uri('results.saved-remarks').'/{teacherRemark}', [ResultController::class, 'forgetRemark'])->name('saved-remarks.destroy');
 
     // The Principal's library of reusable remarks. School Admin is the
     // Principal, so these are theirs; every route is scoped to their own

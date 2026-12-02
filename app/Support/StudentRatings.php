@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use App\Models\ExaminationReport;
+
 /**
  * The Affective Domain and Psychomotor Skill ratings on a report card: each
  * item rated 5 (Excellent) to 1 (Poor) by the class teacher, per pupil, per
@@ -92,5 +94,43 @@ final class StudentRatings
     public static function count(?array $ratings): int
     {
         return count(self::clean($ratings));
+    }
+
+    /**
+     * A teacher's taps on one pupil's report: only the items sent change, null
+     * clears one, unknown items are ignored. Returns what the pupil now has.
+     *
+     * @param  array<string, int|null>  $changes
+     * @return array<string, int>
+     */
+    public static function apply(ExaminationReport $report, array $changes): array
+    {
+        $ratings = $report->ratings ?? [];
+
+        foreach ($changes as $key => $value) {
+            if (! in_array($key, self::keys(), true)) {
+                continue;
+            }
+
+            if ($value === null) {
+                unset($ratings[$key]);
+            } else {
+                $ratings[$key] = (int) $value;
+            }
+        }
+
+        $ratings = self::clean($ratings);
+        $report->update(['ratings' => $ratings === [] ? null : $ratings]);
+
+        return $ratings;
+    }
+
+    /** The validation rules for a save, shared by every page that rates. */
+    public static function rules(): array
+    {
+        return [
+            'ratings' => ['required', 'array'],
+            'ratings.*' => ['nullable', 'integer', 'between:1,5'],
+        ];
     }
 }

@@ -195,6 +195,13 @@
                         </div>
                     </div>
                 </div>
+                <x-results.saved-remarks-data
+                    :items="$savedRemarks"
+                    :suggested="$suggestedRemarks"
+                    :keep-url="route('results.saved-remarks.store')"
+                    :forget-url="route('results.saved-remarks.destroy', '__REMARK__')"
+                />
+
                 <div class="overflow-x-auto">
                     <table class="stack-cards w-full min-w-[1020px] text-left text-sm">
                         <thead class="bg-gray-50 text-xs uppercase tracking-wide text-gray-500 dark:bg-gray-900/40 dark:text-gray-400">
@@ -203,7 +210,7 @@
                                     <input type="checkbox" :checked="allPicked" x-on:change="picked = $event.target.checked ? [...all] : []" :disabled="all.length === 0" aria-label="Select every student">
                                 </th>
                                 <th class="w-12 px-4 py-3 font-semibold">S/N</th>
-                                <th class="px-4 py-3 font-semibold">Student</th>
+                                <th class="px-4 py-3 font-semibold">Student &amp; Comment</th>
                                 <th class="px-4 py-3 font-semibold">Admission No.</th>
                                 <th class="px-4 py-3 font-semibold">Class</th>
                                 <th class="px-4 py-3 font-semibold">Session</th>
@@ -225,7 +232,7 @@
                                     $printUrl = route('results.print', [$examination, $student]);
                                     $pdfUrl = route('results.pdf', [$examination, $student]);
                                 @endphp
-                                <tr class="transition-colors duration-150 hover:bg-gray-50 dark:hover:bg-gray-700/40">
+                                <tr class="align-top transition-colors duration-150 hover:bg-gray-50 dark:hover:bg-gray-700/40">
                                     <td class="w-10 py-3 pl-4 pr-0">
                                         <input type="checkbox" value="{{ $student->uuid }}" x-model="picked" aria-label="Select {{ $student->fullName() }}">
                                     </td>
@@ -241,6 +248,12 @@
                                             @endif
                                             <a href="{{ route('results.student', ['admission_number' => $student->admission_number]) }}" class="truncate font-semibold text-gray-900 hover:text-primary-600 hover:underline dark:text-white" data-tooltip="All results for this student">{{ $student->fullName() }}</a>
                                         </div>
+
+                                        {{-- The Class Teacher's comment and the behaviour and skills
+                                             ratings, written here as on a class teacher's Report Cards
+                                             page: the same boxes, saving as you go. --}}
+                                        <x-results.teacher-comment-box :student="$student" :url="$remarksUrl" :initial="$remarks->get($student->id)" :published="$publishedResults->has($student->id)" />
+                                        <x-results.ratings-box :student="$student" :url="route('results.ratings', [$examination, $student])" :initial="$ratings->get($student->id) ?? []" />
                                     </td>
                                     <td class="whitespace-nowrap px-4 py-3 text-gray-600 dark:text-gray-300">{{ $student->admission_number }}</td>
                                     <td class="whitespace-nowrap px-4 py-3 text-gray-600 dark:text-gray-300">{{ $selectedClass }}</td>

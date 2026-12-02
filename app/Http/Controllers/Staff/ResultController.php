@@ -151,30 +151,9 @@ class ResultController extends Controller
     {
         $this->authorizeClassTeacher($request, $examination, $student);
 
-        $validated = $request->validate([
-            'ratings' => ['required', 'array'],
-            'ratings.*' => ['nullable', 'integer', 'between:1,5'],
-        ], [
-            'ratings.*.between' => 'A rating is from 1 to 5.',
-        ]);
+        $validated = $request->validate(StudentRatings::rules(), ['ratings.*.between' => 'A rating is from 1 to 5.']);
 
-        $report = ExaminationReport::firstOrCreateFor($examination, $student);
-        $ratings = $report->ratings ?? [];
-
-        foreach ($validated['ratings'] as $key => $value) {
-            if (! in_array($key, StudentRatings::keys(), true)) {
-                continue;
-            }
-
-            if ($value === null) {
-                unset($ratings[$key]);
-            } else {
-                $ratings[$key] = (int) $value;
-            }
-        }
-
-        $ratings = StudentRatings::clean($ratings);
-        $report->update(['ratings' => $ratings === [] ? null : $ratings]);
+        $ratings = StudentRatings::apply(ExaminationReport::firstOrCreateFor($examination, $student), $validated['ratings']);
 
         return response()->json([
             'ratings' => $ratings,

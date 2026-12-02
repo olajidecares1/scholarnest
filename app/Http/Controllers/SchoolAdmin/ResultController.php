@@ -10,6 +10,7 @@ use App\Models\Examination;
 use App\Models\ExaminationReport;
 use App\Models\PrincipalRemark;
 use App\Models\Student;
+use App\Models\TeacherRemark;
 use App\Notifications\ResultAvailableNotification;
 use App\Services\ClassReportCards;
 use App\Services\ClassReportCardsFailed;
@@ -19,6 +20,8 @@ use App\Services\ResultArchive;
 use App\Services\ResultRepository;
 use App\Services\SessionResultCalculator;
 use App\Support\DownloadName;
+use App\Support\StudentRatings;
+use App\Support\SuggestedTeacherRemarks;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -74,7 +77,26 @@ class ResultController extends Controller
             ? app(ResultRepository::class)->stateFor($examination)
             : ['published' => collect(), 'staleStudentIds' => []];
 
+        // Each pupil's Class Teacher's comment and behaviour and skills
+        // ratings, which the School Admin can write here too, as the class
+        // teacher does on their Report Cards page.
+        $reports = $examination
+            ? ExaminationReport::query()->where('examination_id', $examination->id)->get(['student_id', 'teacher_remark', 'ratings'])->keyBy('student_id')
+            : collect();
+
+        // The admin's own list of comments to pick from, started from the
+        // comments already on this class's cards.
+        $admin = $request->user();
+
+        if ($class) {
+            TeacherRemark::learnFromClasses($admin, collect([$class]));
+        }
+
         return view('school-admin.results.index', [
+            'remarks' => $reports->map(fn ($report) => $report->teacher_remark),
+            'ratings' => $reports->map(fn ($report) => StudentRatings::clean($report->ratings)),
+            'savedRemarks' => TeacherRemark::listFor($admin),
+            'suggestedRemarks' => SuggestedTeacherRemarks::forPicker(),
             'classOptions' => $classOptions,
             'sessionOptions' => $archive->sessions($school),
             'termOptions' => $termOptions,
@@ -173,6 +195,12 @@ class ResultController extends Controller
         ]);
 
         $report = ExaminationReport::firstOrCreateFor($examination, $student);
+        $previousTeacherRemark = $report->teacher_remark;
+
+        // As the class teacher's box saves it: trimmed, and empty is none.
+        if (array_key_exists('teacher_remark', $validated)) {
+            $validated['teacher_remark'] = trim((string) $validated['teacher_remark']) ?: null;
+        }
 
         $principalRemark = $validated['principal_remark'] ?? null;
         $principalRemarkChanged = array_key_exists('principal_remark', $validated)
@@ -197,11 +225,60 @@ class ResultController extends Controller
             PrincipalRemark::saveFor($request->user()->school, $principalRemark, $request->user());
         }
 
+        // The admin's comment list keeps itself, as a class teacher's does.
+        if (array_key_exists('teacher_remark', $validated)) {
+            TeacherRemark::replace($request->user(), $previousTeacherRemark, $validated['teacher_remark']);
+        }
+
         if ($request->wantsJson()) {
-            return response()->json(['status' => 'Remarks saved.']);
+            return response()->json([
+                'status' => 'Remarks saved.',
+                'teacher_remark' => $report->teacher_remark,
+                'saved_remarks' => TeacherRemark::listFor($request->user()),
+                'needs_repush' => in_array($student->id, app(ResultRepository::class)->stateFor($examination)['staleStudentIds'], true),
+            ]);
         }
 
         return back()->with('status', 'Remarks saved.');
+    }
+
+    /**
+     * A pupil's Affective Domain and Psychomotor Skill ratings, 5 to 1, from
+     * the Results page: the same panel and rules as the class teacher's.
+     */
+    public function updateRatings(Request $request, Examination $examination, Student $student): JsonResponse
+    {
+        $this->authorizeResult($examination, $student);
+
+        $validated = $request->validate(StudentRatings::rules(), ['ratings.*.between' => 'A rating is from 1 to 5.']);
+
+        $ratings = StudentRatings::apply(ExaminationReport::firstOrCreateFor($examination, $student), $validated['ratings']);
+
+        return response()->json([
+            'ratings' => $ratings,
+            'rated' => count($ratings),
+            'needs_repush' => in_array($student->id, app(ResultRepository::class)->stateFor($examination)['staleStudentIds'], true),
+        ]);
+    }
+
+    /** Save: put a comment on the admin's own list for good. */
+    public function keepRemark(Request $request): JsonResponse
+    {
+        $validated = $request->validate(['body' => ['required', 'string', 'max:1000']]);
+
+        TeacherRemark::keep($request->user(), $validated['body']);
+
+        return response()->json(['saved_remarks' => TeacherRemark::listFor($request->user())]);
+    }
+
+    /** Take a comment off the admin's own list. Cards that have it keep it. */
+    public function forgetRemark(Request $request, TeacherRemark $teacherRemark): JsonResponse
+    {
+        abort_unless($teacherRemark->belongsToOwner($request->user()), 404);
+
+        $teacherRemark->delete();
+
+        return response()->json(['saved_remarks' => TeacherRemark::listFor($request->user())]);
     }
 
     public function send(Request $request, Examination $examination, Student $student): RedirectResponse|JsonResponse
