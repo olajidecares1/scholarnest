@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Storage;
 /**
  * Signatures on a report card print big and bold: strokes thickened, the
  * blank border of the upload trimmed off so the ink fills its space, the
- * Principal's in gold and the Class Teacher's in their own ink.
+ * Principal's in gold and the Class Teacher's in dark red.
  */
 function thinSignatureOnWideBorder(): string
 {
@@ -28,9 +28,10 @@ test('the blank border is trimmed and the stroke thickened', function () {
     $path = app(GoldSignature::class)->pathFor('signatures/thin.png');
     $image = imagecreatefromstring(Storage::disk('local')->get($path));
 
-    // Trimmed from 900 x 360 to the line plus a few pixels of air.
-    expect(imagesx($image))->toBeLessThan(320)
-        ->and(imagesy($image))->toBeLessThan(40);
+    // Trimmed: the 900 x 360 upload was a 300 x 20 line in a wide blank
+    // border; what is left is the line, as wide as it is long and not much
+    // taller than it is thick.
+    expect(imagesx($image) / imagesy($image))->toBeGreaterThan(8);
 
     // Thickened: a 1px line is now about 5px tall at any point along it.
     $solidInColumn = collect(range(0, imagesy($image) - 1))
@@ -40,7 +41,7 @@ test('the blank border is trimmed and the stroke thickened', function () {
     expect($solidInColumn)->toBeGreaterThanOrEqual(5);
 });
 
-test('the class teacher\'s signature keeps its own ink, the principal\'s turns gold', function () {
+test('the class teacher\'s signature is dark red, the principal\'s gold, whatever ink they signed in', function () {
     Storage::disk('local')->put('signatures/thin2.png', thinSignatureOnWideBorder());
 
     $ownInk = imagecreatefromstring(Storage::disk('local')->get(app(GoldSignature::class)->pathFor('signatures/thin2.png', ownInk: true)));
@@ -55,7 +56,87 @@ test('the class teacher\'s signature keeps its own ink, the principal\'s turns g
         }
     };
 
-    // Dark blue, darkened a touch; and the gold.
-    expect($colourAtMiddle($ownInk)[2])->toBeGreaterThan($colourAtMiddle($ownInk)[0])
+    // Signed in dark blue: the teacher's comes out dark red, the principal's gold.
+    expect($colourAtMiddle($ownInk))->toBe([0x8B, 0x00, 0x00])
         ->and($colourAtMiddle($gold))->toBe([0xC8, 0xA3, 0x4A]);
+});
+
+/**
+ * The same signature drawn at $scale: 1 for a laptop, 3 for a phone, whose
+ * signature pad saves three times the pixels with a line three times thicker.
+ */
+function signatureDrawnAt(int $scale): string
+{
+    $image = imagecreatetruecolor(500 * $scale, 200 * $scale);
+    imagesavealpha($image, true);
+    imagealphablending($image, true);
+    imagefill($image, 0, 0, imagecolorallocatealpha($image, 0, 0, 0, 127));
+    imagesetthickness($image, 2 * $scale);
+    $ink = imagecolorallocatealpha($image, 15, 20, 40, 0);
+    // A loop, a stroke across and a tail: enough of a shape to measure.
+    imagearc($image, 120 * $scale, 100 * $scale, 120 * $scale, 110 * $scale, 0, 360, $ink);
+    imageline($image, 60 * $scale, 150 * $scale, 440 * $scale, 60 * $scale, $ink);
+    imageline($image, 300 * $scale, 120 * $scale, 420 * $scale, 150 * $scale, $ink);
+    ob_start();
+    imagepng($image);
+
+    return (string) ob_get_clean();
+}
+
+/** How many solid pixels the image has, per pixel of its height. */
+function inkPerRow(GdImage $image): float
+{
+    $solid = 0;
+    for ($y = 0; $y < imagesy($image); $y++) {
+        for ($x = 0; $x < imagesx($image); $x++) {
+            if (((imagecolorat($image, $x, $y) >> 24) & 0x7F) < 64) {
+                $solid++;
+            }
+        }
+    }
+
+    return $solid / imagesy($image);
+}
+
+test('a signature signed on a phone prints as big and bold as one signed on a laptop', function () {
+    Storage::disk('local')->put('signatures/laptop.png', signatureDrawnAt(1));
+    Storage::disk('local')->put('signatures/phone.png', signatureDrawnAt(3));
+
+    $signatures = app(GoldSignature::class);
+    // The Principal's (gold) from a laptop, the Class Teacher's (own ink) from a phone.
+    $laptop = imagecreatefromstring(Storage::disk('local')->get($signatures->pathFor('signatures/laptop.png')));
+    $phone = imagecreatefromstring(Storage::disk('local')->get($signatures->pathFor('signatures/phone.png', ownInk: true)));
+
+    // The same size...
+    expect(abs(imagesy($laptop) - imagesy($phone)))->toBeLessThanOrEqual(3)
+        ->and(abs(imagesx($laptop) - imagesx($phone)))->toBeLessThanOrEqual(8);
+
+    // ...and the same weight of line, within a tenth.
+    $ratio = inkPerRow($phone) / inkPerRow($laptop);
+    expect($ratio)->toBeGreaterThan(0.9)->toBeLessThan(1.1);
+});
+
+test('a fine-pen signature is thickened to the same weight as a thick-pen one', function () {
+    $draw = function (int $thickness): string {
+        $image = imagecreatetruecolor(600, 240);
+        imagesavealpha($image, true);
+        imagefill($image, 0, 0, imagecolorallocatealpha($image, 0, 0, 0, 127));
+        imagesetthickness($image, $thickness);
+        $ink = imagecolorallocatealpha($image, 15, 20, 40, 0);
+        imagearc($image, 150, 120, 150, 140, 0, 360, $ink);
+        imageline($image, 70, 180, 530, 70, $ink);
+        ob_start();
+        imagepng($image);
+
+        return (string) ob_get_clean();
+    };
+    Storage::disk('local')->put('signatures/fine.png', $draw(1));
+    Storage::disk('local')->put('signatures/thick.png', $draw(4));
+
+    $signatures = app(GoldSignature::class);
+    $fine = imagecreatefromstring(Storage::disk('local')->get($signatures->pathFor('signatures/fine.png')));
+    $thick = imagecreatefromstring(Storage::disk('local')->get($signatures->pathFor('signatures/thick.png')));
+
+    $ratio = inkPerRow($fine) / inkPerRow($thick);
+    expect($ratio)->toBeGreaterThan(0.8)->toBeLessThan(1.25);
 });

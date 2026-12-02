@@ -26,16 +26,27 @@ use Illuminate\Support\Facades\Storage;
  * makes the rule enforceable rather than aspirational: a signature drawn in
  * blue, or scanned from blue ink, comes out gold like every other.
  *
- * "Bold" is a dilation of that alpha channel by two pixels before recolouring,
- * which thickens every stroke the way a heavier nib would. Done on the alpha
- * rather than the colour so the stroke grows without developing a halo.
+ * "Bold" is a dilation of that alpha channel before recolouring, which
+ * thickens every stroke the way a heavier nib would. Done on the alpha rather
+ * than the colour so the stroke grows without developing a halo.
+ *
+ * EVERY SIGNATURE COMES OUT THE SAME WEIGHT. The ink is first scaled to one
+ * standard height, then thickened just enough to reach one stroke width,
+ * measured from the signature itself. A fixed two-pixel growth used to mean
+ * very different things: the signature pad saves at the screen's pixel
+ * density, so a Class Teacher signing on a phone (three times the pixels of
+ * a laptop) came out barely thicker, and printed visibly thinner and lighter
+ * than a Principal's signed on a laptop. Now a phone or a laptop, a fine pen
+ * or a thick one, give the same bold line at the same size.
  *
  * The empty margin around the strokes is trimmed off as well, so the ink
  * fills the space a document gives a signature instead of floating small in
  * the middle of an upload's blank border.
  *
- * The same treatment, bold and trimmed but in the signer's OWN ink, is what
- * the Class Teacher's signature gets on a report card: see ownInkPathFor().
+ * The same treatment, bold and trimmed, is what the Class Teacher's signature
+ * gets on a report card, in DARK RED rather than gold (CLASS_TEACHER_RED):
+ * see ownInkDataUriFor(). The two signers read apart at a glance, and every
+ * teacher's signature is the same red whatever pen or screen they used.
  *
  * Results are cached on the public disk. The cache key includes the source
  * path, and registering a signature always writes a new random filename, so a
@@ -49,16 +60,33 @@ class GoldSignature
      */
     public const GOLD = '#c8a34a';
 
+    /** The Class Teacher's signature on a report card: dark red. */
+    public const CLASS_TEACHER_RED = '#8b0000';
+
     /**
      * Bumped when the rendering changes, so existing cached files are
      * regenerated rather than served forever.
      */
-    private const VERSION = 'v2';
+    private const VERSION = 'v4';
+
+    /** The height the ink is scaled to before thickening, in pixels. */
+    private const INK_HEIGHT = 120;
+
+    /** The widest a signature may be at that scale, for a very long one. */
+    private const INK_MAX_WIDTH = 640;
 
     /**
-     * How far each stroke grows, in pixels, on every side.
+     * The stroke width every signature is thickened to, in pixels at
+     * INK_HEIGHT: about one twentieth of the signature's height, a confident
+     * felt-tip line at the size a document prints it.
      */
-    private const BOLD_RADIUS = 2;
+    private const TARGET_STROKE = 7;
+
+    /** The most a stroke grows on each side, however thin it started. */
+    private const MAX_RADIUS = 5;
+
+    /** Clear space around the scaled ink, so a stroke can grow into it. */
+    private const MARGIN = 8;
 
     private const CACHE_DIRECTORY = 'signatures/gold';
 
@@ -95,9 +123,10 @@ class GoldSignature
     }
 
     /**
-     * Bold and trimmed, like the gold one, but drawn in the signer's own ink:
-     * the average colour of their strokes. For the Class Teacher's signature,
-     * which is theirs, not the Principal's, so it is not turned gold.
+     * Bold and trimmed, like the gold one, but in dark red: the Class
+     * Teacher's signature on a report card (CLASS_TEACHER_RED). "Own ink" is
+     * the name it had when it kept the teacher's pen colour; the names stay so
+     * nothing that prints it has to change.
      */
     public function ownInkDataUriFor(string $sourcePath): ?string
     {
@@ -157,22 +186,44 @@ class GoldSignature
             return null;
         }
 
+        $scaled = null;
+
         try {
             $width = imagesx($source);
             $height = imagesy($source);
 
             $opacity = $this->opacityMap($source, $width, $height);
-            [$red, $green, $blue] = $ownInk ? $this->inkOf($source, $opacity, $width, $height) : $this->gold();
+            [$red, $green, $blue] = $this->rgb($ownInk ? self::CLASS_TEACHER_RED : self::GOLD);
 
-            $bold = $this->dilate($opacity, $width, $height, self::BOLD_RADIUS);
+            // 1. The ink alone, scaled to the standard height.
+            [$left, $top, $right, $bottom] = $this->inkBounds($opacity, $width, $height);
+            $inkWidth = $right - $left + 1;
+            $inkHeight = $bottom - $top + 1;
+            $scale = min(self::INK_HEIGHT / $inkHeight, self::INK_MAX_WIDTH / $inkWidth);
+            $scaledWidth = max(1, (int) round($inkWidth * $scale)) + 2 * self::MARGIN;
+            $scaledHeight = max(1, (int) round($inkHeight * $scale)) + 2 * self::MARGIN;
 
-            // The box the ink occupies, with a little air around it.
-            [$left, $top, $right, $bottom] = $this->inkBounds($bold, $width, $height);
-            $pad = self::BOLD_RADIUS + 2;
-            $left = max(0, $left - $pad);
-            $top = max(0, $top - $pad);
-            $right = min($width - 1, $right + $pad);
-            $bottom = min($height - 1, $bottom + $pad);
+            $scaled = imagecreatetruecolor($scaledWidth, $scaledHeight);
+            imagealphablending($scaled, false);
+            imagesavealpha($scaled, true);
+            imagefill($scaled, 0, 0, imagecolorallocatealpha($scaled, 0, 0, 0, 127));
+            imagecopyresampled(
+                $scaled, $source,
+                self::MARGIN, self::MARGIN, $left, $top,
+                $scaledWidth - 2 * self::MARGIN, $scaledHeight - 2 * self::MARGIN, $inkWidth, $inkHeight,
+            );
+
+            // 2. Thickened to the one stroke width, measured from the ink.
+            $scaledOpacity = $this->opacityMap($scaled, $scaledWidth, $scaledHeight);
+            $radius = (int) max(0, min(self::MAX_RADIUS, round((self::TARGET_STROKE - $this->strokeWidth($scaledOpacity, $scaledWidth, $scaledHeight)) / 2)));
+            $bold = $this->dilate($scaledOpacity, $scaledWidth, $scaledHeight, $radius);
+
+            // 3. Trimmed to the thickened ink, with a little air around it.
+            [$left, $top, $right, $bottom] = $this->inkBounds($bold, $scaledWidth, $scaledHeight);
+            $left = max(0, $left - 2);
+            $top = max(0, $top - 2);
+            $right = min($scaledWidth - 1, $right + 2);
+            $bottom = min($scaledHeight - 1, $bottom + 2);
 
             $outWidth = $right - $left + 1;
             $outHeight = $bottom - $top + 1;
@@ -208,7 +259,41 @@ class GoldSignature
             return $png === '' ? null : $png;
         } finally {
             imagedestroy($source);
+
+            if ($scaled) {
+                imagedestroy($scaled);
+            }
         }
+    }
+
+    /**
+     * The signature's typical stroke width, in pixels: for a pen line, the
+     * inked area divided by half its outline (a line w wide and L long has
+     * an area of w x L and an outline of about 2L).
+     *
+     * @param  array<int, array<int, int>>  $opacity
+     */
+    private function strokeWidth(array $opacity, int $width, int $height): float
+    {
+        $area = 0;
+        $edge = 0;
+        $inked = fn (int $x, int $y) => $x >= 0 && $y >= 0 && $x < $width && $y < $height && $opacity[$y][$x] >= 64;
+
+        for ($y = 0; $y < $height; $y++) {
+            for ($x = 0; $x < $width; $x++) {
+                if (! $inked($x, $y)) {
+                    continue;
+                }
+
+                $area++;
+
+                if (! $inked($x - 1, $y) || ! $inked($x + 1, $y) || ! $inked($x, $y - 1) || ! $inked($x, $y + 1)) {
+                    $edge++;
+                }
+            }
+        }
+
+        return $edge === 0 ? 0.0 : 2 * $area / $edge;
     }
 
     /**
@@ -305,44 +390,13 @@ class GoldSignature
     }
 
     /**
-     * The signer's ink: the average colour of their solid strokes, darkened a
-     * little so a pale scan still reads as a signature.
+     * A #rrggbb colour as red, green and blue.
      *
-     * @param  array<int, array<int, int>>  $opacity
      * @return array{0: int, 1: int, 2: int}
      */
-    private function inkOf(\GdImage $source, array $opacity, int $width, int $height): array
+    private function rgb(string $hex): array
     {
-        $sum = [0, 0, 0];
-        $count = 0;
-
-        for ($y = 0; $y < $height; $y++) {
-            for ($x = 0; $x < $width; $x++) {
-                if ($opacity[$y][$x] < 100) {
-                    continue;
-                }
-
-                $rgb = imagecolorat($source, $x, $y);
-                $sum[0] += ($rgb >> 16) & 0xFF;
-                $sum[1] += ($rgb >> 8) & 0xFF;
-                $sum[2] += $rgb & 0xFF;
-                $count++;
-            }
-        }
-
-        if ($count === 0) {
-            return [17, 24, 39];
-        }
-
-        return array_map(fn (int $channel) => (int) round(($channel / $count) * 0.8), $sum);
-    }
-
-    /**
-     * @return array{0: int, 1: int, 2: int}
-     */
-    private function gold(): array
-    {
-        $hex = ltrim(self::GOLD, '#');
+        $hex = ltrim($hex, '#');
 
         return [
             (int) hexdec(substr($hex, 0, 2)),
