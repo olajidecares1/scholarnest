@@ -13,6 +13,7 @@ use App\Http\Controllers\SuperAdmin\DashboardController as SuperAdminDashboardCo
 use App\Http\Controllers\SuperAdmin\DocumentTemplateController;
 use App\Http\Controllers\SuperAdmin\LegalDocumentController as SuperAdminLegalDocumentController;
 use App\Http\Controllers\SuperAdmin\MediaController;
+use App\Http\Controllers\SuperAdmin\NoteController;
 use App\Http\Controllers\SuperAdmin\PaymentController as SuperAdminPaymentController;
 use App\Http\Controllers\SuperAdmin\PaymentReceiptController;
 use App\Http\Controllers\SuperAdmin\PaymentSettingsController;
@@ -42,6 +43,16 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::get(R::uri('super-admin.dashboard'), [SuperAdminDashboardController::class, 'index'])->name('dashboard');
+
+// Notes: each team member's own private place to save information. No
+// permission: every member has their own, and sees only their own.
+Route::name('notes.')->group(function () {
+    Route::get(R::uri('super-admin.notes.index'), [NoteController::class, 'index'])->name('index');
+    Route::post(R::uri('super-admin.notes.index'), [NoteController::class, 'store'])->middleware('throttle:60,1')->name('store');
+    Route::put(R::uri('super-admin.notes.update').'/{note}', [NoteController::class, 'update'])->middleware('throttle:60,1')->name('update');
+    Route::post(R::uri('super-admin.notes.pin').'/{note}', [NoteController::class, 'togglePin'])->name('pin');
+    Route::delete(R::uri('super-admin.notes.destroy').'/{note}', [NoteController::class, 'destroy'])->name('destroy');
+});
 
 Route::get(R::uri('super-admin.search'), [SearchController::class, 'search'])->middleware('throttle:60,1')->name('search');
 

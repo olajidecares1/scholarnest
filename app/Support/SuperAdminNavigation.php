@@ -19,6 +19,7 @@ final class SuperAdminNavigation
         'Overview' => [
             ['super-admin.dashboard', 'Dashboard', null],
             ['super-admin.analytics.index', 'Analytics', 'manage_analytics'],
+            ['super-admin.notes.index', 'Notes', null],
         ],
         'Schools & Billing' => [
             ['super-admin.schools.index', 'Schools', 'manage_schools'],
