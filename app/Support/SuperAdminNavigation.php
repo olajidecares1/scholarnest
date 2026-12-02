@@ -127,6 +127,12 @@ final class SuperAdminNavigation
     /** The current page belongs to $route's section (its index, show, edit...). */
     public static function isActive(string $route): bool
     {
+        // A page with no section of its own (the dashboard) is active only
+        // on itself: "super-admin.*" would light it up on every page.
+        if (substr_count($route, '.') < 2) {
+            return request()->routeIs($route);
+        }
+
         // The CBT uploader is its own entry, not part of "CBT".
         if ($route === 'super-admin.cbt.index') {
             return request()->routeIs('super-admin.cbt.*') && ! request()->routeIs('super-admin.cbt.uploads.*');

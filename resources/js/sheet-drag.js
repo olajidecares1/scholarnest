@@ -1,10 +1,10 @@
 // Swipe a bottom sheet down to close it, as on a phone's own sheets.
 //
-// For the More sheet (.edn-glass-sheet, x-app-more-sheet): dragging its top
+// For the More sheet (.edn-more-sheet, x-app-more-sheet): dragging its top
 // part ([data-sheet-grab]: the handle and title) moves the sheet with the
 // finger. Let go past a third of its height, or with a quick flick
 // downwards, and it slides away and closes; otherwise it springs back.
-// The tiles below scroll as usual: only the top part drags.
+// The list below scrolls as usual: only the top part drags.
 
 const CLOSE_FRACTION = 0.3;
 const FLICK_PX_PER_MS = 0.6;
@@ -92,7 +92,7 @@ function attach(sheet) {
 }
 
 function init() {
-    document.querySelectorAll('.edn-glass-sheet').forEach(attach);
+    document.querySelectorAll('.edn-more-sheet').forEach(attach);
 }
 
 if (document.readyState === 'loading') {
