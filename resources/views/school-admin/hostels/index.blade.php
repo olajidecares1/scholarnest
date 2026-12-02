@@ -61,7 +61,7 @@
                                         >
                                             <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
                                         </button>
-                                        <form method="POST" action="{{ route('hostels.destroy', $hostel) }}" onsubmit="return confirm('Remove {{ $hostel->name }}?');">
+                                        <form method="POST" action="{{ route('hostels.destroy', $hostel) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from('Remove '.($hostel->name).'?') }});">
                                             @csrf @method('DELETE')
                                             <button type="submit" class="icon-btn icon-btn--delete" data-tooltip="Delete hostel" aria-label="Delete hostel"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>
                                         </form>

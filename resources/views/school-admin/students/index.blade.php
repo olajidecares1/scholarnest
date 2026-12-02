@@ -322,7 +322,7 @@
                                                 <i class="fa-solid {{ $isActive ? 'fa-toggle-off' : 'fa-toggle-on' }}" aria-hidden="true"></i>
                                             </button>
                                         </form>
-                                        <form method="POST" action="{{ route('students.destroy', $student) }}" onsubmit="return confirm('Remove {{ $student->fullName() }}? This cannot be undone.');">
+                                        <form method="POST" action="{{ route('students.destroy', $student) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from('Remove '.($student->fullName()).'? This cannot be undone.') }});">
                                             @csrf @method('DELETE')
                                             <button type="submit" class="icon-btn icon-btn--delete" data-tooltip="Delete student" aria-label="Delete {{ $student->fullName() }}"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>
                                         </form>

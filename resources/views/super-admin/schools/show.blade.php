@@ -20,7 +20,7 @@
             </div>
 
             @if ($school->is_active)
-                <form method="POST" action="{{ route('super-admin.schools.deactivate', $school) }}" onsubmit="return confirm('Deactivate {{ $school->name }}? Their admins will lose access immediately.');">
+                <form method="POST" action="{{ route('super-admin.schools.deactivate', $school) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from('Deactivate '.($school->name).'? Their admins will lose access immediately.') }});">
                     @csrf
                     <button type="submit" class="btn rounded-[8px] border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-900/20"><i class="fa-solid fa-toggle-off btn-icon" aria-hidden="true"></i> Deactivate School</button>
                 </form>

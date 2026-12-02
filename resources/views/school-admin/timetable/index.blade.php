@@ -70,7 +70,7 @@
                                         >
                                             <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
                                         </button>
-                                        <form method="POST" action="{{ route('timetable.destroy', $entry) }}" onsubmit="return confirm('Remove {{ $entry->subject }}?');">
+                                        <form method="POST" action="{{ route('timetable.destroy', $entry) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from('Remove '.($entry->subject).'?') }});">
                                             @csrf @method('DELETE')
                                             <button type="submit" class="icon-btn icon-btn--delete icon-btn--sm" data-tooltip="Delete entry" aria-label="Delete {{ $entry->subject }}">
                                                 <i class="fa-solid fa-trash-can" aria-hidden="true"></i>

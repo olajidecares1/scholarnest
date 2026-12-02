@@ -37,6 +37,10 @@ class AdminRole extends Model
         'manage_themes' => 'Manage Themes',
         'manage_media' => 'Manage Media Library',
         'manage_cbt' => 'Manage CBT / Past Questions',
+
+        // The Result PINs pages were guarded by this permission but it was
+        // missing from this list, so it could never be given to a role.
+        'manage_result_pins' => 'Manage Result PINs',
         'manage_settings' => 'Manage System Settings',
         'manage_audit_logs' => 'View Audit Logs',
     ];

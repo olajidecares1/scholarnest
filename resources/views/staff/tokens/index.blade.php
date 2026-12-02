@@ -231,7 +231,7 @@
                                                     @csrf
                                                     <button type="submit" class="icon-btn icon-btn--view" data-tooltip="Show token" aria-label="Show {{ $student->fullName() }}'s token"><i class="fa-solid fa-eye" aria-hidden="true"></i></button>
                                                 </form>
-                                                <form method="POST" action="{{ route('staff.tokens.reissue', [$school, $pin]) }}" onsubmit="return confirm('Make a new token for {{ addslashes($student->fullName()) }}? The current one stops working.')">
+                                                <form method="POST" action="{{ route('staff.tokens.reissue', [$school, $pin]) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from('Make a new token for '.($student->fullName()).'? The current one stops working.') }})">
                                                     @csrf
                                                     <button type="submit" class="icon-btn icon-btn--edit" data-tooltip="Reissue" aria-label="Reissue {{ $student->fullName() }}'s token"><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i></button>
                                                 </form>
@@ -240,12 +240,12 @@
                                                         @csrf
                                                         <button type="submit" class="icon-btn icon-btn--warn" data-tooltip="{{ $pin->status === \App\Enums\ResultCheckingPinStatus::Suspended ? 'Put back' : 'Pause' }}" aria-label="{{ $pin->status === \App\Enums\ResultCheckingPinStatus::Suspended ? 'Put back' : 'Pause' }} {{ $student->fullName() }}'s token"><i class="fa-solid {{ $pin->status === \App\Enums\ResultCheckingPinStatus::Suspended ? 'fa-play' : 'fa-pause' }}" aria-hidden="true"></i></button>
                                                     </form>
-                                                    <form method="POST" action="{{ route('staff.tokens.revoke', [$school, $pin]) }}" onsubmit="return confirm('Revoke {{ addslashes($student->fullName()) }}\'s token for good?')">
+                                                    <form method="POST" action="{{ route('staff.tokens.revoke', [$school, $pin]) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from('Revoke '.($student->fullName()).'\'s token for good?') }})">
                                                         @csrf
                                                         <button type="submit" class="icon-btn icon-btn--delete" data-tooltip="Revoke" aria-label="Revoke {{ $student->fullName() }}'s token"><i class="fa-solid fa-ban" aria-hidden="true"></i></button>
                                                     </form>
                                                 @endif
-                                                <form method="POST" action="{{ route('staff.tokens.destroy', [$school, $pin]) }}" onsubmit="return confirm('Delete {{ addslashes($student->fullName()) }}\'s token? You can generate a new one afterwards.')">
+                                                <form method="POST" action="{{ route('staff.tokens.destroy', [$school, $pin]) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from('Delete '.($student->fullName()).'\'s token? You can generate a new one afterwards.') }})">
                                                     @csrf
                                                     @method('DELETE')
                                                     <button type="submit" class="icon-btn icon-btn--delete" data-tooltip="Delete token" aria-label="Delete {{ $student->fullName() }}'s token"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>

@@ -1,50 +1,44 @@
 <x-super-admin-layout page-title="Dashboard" page-subtitle="Platform overview and recent activity.">
     <div class="space-y-6">
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-            @foreach ([
-                ['key' => 'schools', 'isCurrency' => false, 'badge' => 'bg-primary-50 text-primary-600 dark:bg-primary-900/30 dark:text-primary-400', 'stroke' => '#1877f2', 'icon' => 'M4 21h16M5 21V10M19 21V10M3 10l9-6 9 6M8 10v11M12 10v11M16 10v11'],
-                ['key' => 'activeSubscriptions', 'isCurrency' => false, 'badge' => 'bg-green-50 text-green-600 dark:bg-green-900/30 dark:text-green-400', 'stroke' => '#22c55e', 'icon' => 'M3 5h18M3 5a2 2 0 00-2 2v6a2 2 0 002 2h18a2 2 0 002-2V7a2 2 0 00-2-2M8.5 12.5l2.5 2.5 5-5'],
-                ['key' => 'users', 'isCurrency' => false, 'badge' => 'bg-purple-50 text-purple-600 dark:bg-purple-900/30 dark:text-purple-400', 'stroke' => '#8b5cf6', 'icon' => 'M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2M12 11a4 4 0 100-8 4 4 0 000 8zM22 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75'],
-                ['key' => 'monthlyRevenue', 'isCurrency' => true, 'badge' => 'bg-amber-50 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400', 'stroke' => '#f59e0b', 'icon' => 'M12 8v8M9 10.5a2.5 2.5 0 012.5-1.5h1a2 2 0 010 4h-1a2 2 0 000 4h1a2.5 2.5 0 002.5-1.5M4 12a8 8 0 1116 0 8 8 0 01-16 0z'],
-                ['key' => 'ytdRevenue', 'isCurrency' => true, 'badge' => 'bg-indigo-50 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400', 'stroke' => '#6366f1', 'icon' => 'M4 20V10M10 20V4M16 20v-7M20 20v-3'],
-            ] as $card)
+        {{-- The headline figures, in the School Admin dashboard's cards.
+             Money only for a team member allowed to see payments. --}}
+        @php
+            $canSeeRevenue = auth()->user()->hasPermission('manage_payments');
+            $cards = collect([
+                ['key' => 'schools', 'icon' => 'fa-school', 'money' => false],
+                ['key' => 'activeSubscriptions', 'icon' => 'fa-file-invoice-dollar', 'money' => false],
+                ['key' => 'users', 'icon' => 'fa-user-tie', 'money' => false],
+                ['key' => 'monthlyRevenue', 'icon' => 'fa-naira-sign', 'money' => true],
+                ['key' => 'ytdRevenue', 'icon' => 'fa-chart-column', 'money' => true],
+            ])->filter(fn ($card) => ! $card['money'] || $canSeeRevenue)->values();
+        @endphp
+        <div @class(['grid grid-cols-2 gap-3 lg:gap-4', 'lg:grid-cols-5' => $cards->count() === 5, 'lg:grid-cols-3' => $cards->count() === 3])>
+            @foreach ($cards as $card)
                 @php $data = $statCards[$card['key']]; @endphp
-                <div class="group rounded-[5px] border border-gray-200 bg-white p-5 shadow-sm transition-all duration-300 ease-out hover:-translate-y-1 hover:border-primary-200 hover:shadow-lg dark:border-gray-700 dark:bg-gray-800 dark:hover:border-primary-800 lg:rounded-[10px]">
-                    <div class="flex items-start justify-between">
+                <div @class(['rounded-[10px] border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800', 'col-span-2 lg:col-span-1' => $loop->last && $cards->count() % 2 === 1])>
+                    <div class="flex items-start justify-between gap-2">
                         <div class="min-w-0">
-                            <small class="block truncate text-sm font-medium text-gray-500 dark:text-gray-400">{{ $data['label'] }}</small>
-                            <p class="mt-2 text-2xl font-extrabold text-gray-900 dark:text-white">
-                                {{ $card['isCurrency'] ? '₦'.number_format($data['total']) : number_format($data['total']) }}
+                            <small class="block text-[11px] font-semibold uppercase leading-tight tracking-wide text-gray-500 dark:text-gray-400">{{ $data['label'] }}</small>
+                            <p class="mt-1 text-2xl font-bold leading-none text-gray-900 dark:text-white">
+                                {{ $card['money'] ? '₦'.number_format($data['total']) : number_format($data['total']) }}
                             </p>
                         </div>
-                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-transform duration-300 ease-out group-hover:scale-110 group-hover:rotate-6 {{ $card['badge'] }}">
-                            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                <path d="{{ $card['icon'] }}" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
-                            </svg>
+                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-primary-50 dark:bg-primary-900/30">
+                            <i class="fa-solid {{ $card['icon'] }} text-primary-600 dark:text-primary-300" aria-hidden="true"></i>
                         </span>
                     </div>
-
-                    <p class="mt-1 text-xs font-semibold {{ $data['deltaPercent'] >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400' }}">
-                        {{ $data['deltaPercent'] >= 0 ? '▲' : '▼' }} {{ number_format(abs($data['deltaPercent']), 1) }}%
-                        <span class="font-normal text-gray-400">vs prior period</span>
-                    </p>
-
-                    <div
-                        class="mt-2 h-10"
-                        x-data
-                        x-init="new ApexCharts($el, {
-                            chart: { type: 'line', height: 40, sparkline: { enabled: true } },
-                            series: [{ data: @js($data['sparkline']) }],
-                            stroke: { curve: 'smooth', width: 2 },
-                            colors: ['{{ $card['stroke'] }}'],
-                            tooltip: { enabled: false },
-                        }).render()"
-                    ></div>
+                    <small class="mt-2 block text-[11px] leading-tight text-gray-500 dark:text-gray-400">
+                        <span @class(['font-semibold', 'text-green-700 dark:text-green-400' => $data['deltaPercent'] >= 0, 'text-red-700 dark:text-red-400' => $data['deltaPercent'] < 0])>
+                            {{ $data['deltaPercent'] >= 0 ? '▲' : '▼' }} {{ number_format(abs($data['deltaPercent']), 1) }}%
+                        </span>
+                        vs prior period
+                    </small>
                 </div>
             @endforeach
         </div>
 
         <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            @if ($canSeeRevenue)
             <div class="rounded-[5px] border border-gray-200 bg-white p-5 shadow-sm transition-shadow duration-300 hover:shadow-md dark:border-gray-700 dark:bg-gray-800 lg:col-span-2 lg:rounded-[10px]">
                 <h2 class="text-sm font-bold text-gray-900 dark:text-white">Revenue Overview</h2>
                 <small class="field-hint">Verified payments by month, {{ now()->year }}</small>
@@ -64,8 +58,9 @@
                     }).render()"
                 ></div>
             </div>
+            @endif
 
-            <div class="rounded-[5px] border border-gray-200 bg-white shadow-sm transition-shadow duration-300 hover:shadow-md dark:border-gray-700 dark:bg-gray-800 lg:rounded-[10px]">
+            <div @class(['rounded-[5px] border border-gray-200 bg-white shadow-sm transition-shadow duration-300 hover:shadow-md dark:border-gray-700 dark:bg-gray-800 lg:rounded-[10px]', 'lg:col-span-3' => ! $canSeeRevenue])>
                 <div class="flex items-center justify-between border-b border-gray-100 px-5 py-4 dark:border-gray-700">
                     <h2 class="text-sm font-bold text-gray-900 dark:text-white">Recent Notifications</h2>
                 </div>
@@ -222,6 +217,8 @@
                     ['route' => 'super-admin.reports.index', 'label' => 'Generate Report', 'icon' => 'M6 3.5h9l3 3V20a.5.5 0 01-.5.5H6a.5.5 0 01-.5-.5V4a.5.5 0 01.5-.5z', 'extra' => '<path d="M15 3.5V7h3.5M8.5 12.5h7M8.5 15.5h7M8.5 9.5h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />'],
                     ['route' => 'super-admin.settings.index', 'label' => 'System Settings', 'icon' => 'M10.3 3.3a2 2 0 013.4 0l.5.9a2 2 0 001.6 1l1-.1a2 2 0 012.1 2.1l-.1 1a2 2 0 001 1.6l.9.5a2 2 0 010 3.4l-.9.5a2 2 0 00-1 1.6l.1 1a2 2 0 01-2.1 2.1l-1-.1a2 2 0 00-1.6 1l-.5.9a2 2 0 01-3.4 0l-.5-.9a2 2 0 00-1.6-1l-1 .1a2 2 0 01-2.1-2.1l.1-1a2 2 0 00-1-1.6l-.9-.5a2 2 0 010-3.4l.9-.5a2 2 0 001-1.6l-.1-1a2 2 0 012.1-2.1l1 .1a2 2 0 001.6-1z', 'extra' => '<circle cx="12" cy="12" r="2.75" stroke="currentColor" stroke-width="1.6" />'],
                 ] as $action)
+                    {{-- Only what this team member may open. --}}
+                    @continue(! \App\Support\SuperAdminNavigation::allows(auth()->user(), $action['route']))
                     <a
                         href="{{ route($action['route']) }}"
                         class="group flex flex-col items-center gap-2 rounded-[5px] border border-gray-200 p-4 text-center transition-all duration-300 ease-out hover:-translate-y-1 hover:border-primary-300 hover:bg-primary-50 hover:shadow-md dark:border-gray-700 dark:hover:bg-gray-700/50 lg:rounded-[10px]"

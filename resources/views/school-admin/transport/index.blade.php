@@ -70,7 +70,7 @@
                                         >
                                             <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
                                         </button>
-                                        <form method="POST" action="{{ route('transport.destroy', $vehicle) }}" onsubmit="return confirm('Remove {{ $vehicle->name }}?');">
+                                        <form method="POST" action="{{ route('transport.destroy', $vehicle) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from('Remove '.($vehicle->name).'?') }});">
                                             @csrf @method('DELETE')
                                             <button type="submit" class="icon-btn icon-btn--delete" data-tooltip="Delete vehicle" aria-label="Delete vehicle"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>
                                         </form>

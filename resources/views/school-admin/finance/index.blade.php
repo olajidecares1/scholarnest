@@ -58,7 +58,7 @@
                                             @csrf
                                             <button type="submit" class="icon-btn icon-btn--add" data-tooltip="Generate invoices" aria-label="Generate invoices"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i></button>
                                         </form>
-                                        <form method="POST" action="{{ route('finance.destroy', $structure) }}" onsubmit="return confirm('Delete {{ $structure->name }}?');">
+                                        <form method="POST" action="{{ route('finance.destroy', $structure) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from('Delete '.($structure->name).'?') }});">
                                             @csrf @method('DELETE')
                                             <button type="submit" class="icon-btn icon-btn--delete" data-tooltip="Delete fee structure" aria-label="Delete fee structure"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>
                                         </form>

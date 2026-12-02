@@ -69,7 +69,7 @@
                         </div>
                         <div class="icon-btn-group mt-4">
                             <a href="{{ route('super-admin.cbt.exam-bodies.show', $examBody) }}" class="icon-btn icon-btn--edit" data-tooltip="Manage exam body" aria-label="Manage exam body"><i class="fa-solid fa-sliders" aria-hidden="true"></i></a>
-                            <form method="POST" action="{{ route('super-admin.cbt.exam-bodies.destroy', $examBody) }}" onsubmit="return confirm('Delete {{ $examBody->name }}? This removes all its subjects, exams, and questions.');">
+                            <form method="POST" action="{{ route('super-admin.cbt.exam-bodies.destroy', $examBody) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from('Delete '.($examBody->name).'? This removes all its subjects, exams, and questions.') }});">
                                 @csrf @method('DELETE')
                                 <button type="submit" class="icon-btn icon-btn--delete" data-tooltip="Delete exam body" aria-label="Delete exam body"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>
                             </form>
@@ -104,7 +104,7 @@
                                     <button type="button" @click="editingSubject = { uuid: @js($subject->uuid), name: @js($subject->name), category: @js($subject->category->value) }; addSubjectOpen = true" class="icon-btn icon-btn--edit icon-btn--sm" data-tooltip="Edit subject" aria-label="Edit subject">
                                         <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
                                     </button>
-                                    <form method="POST" action="{{ route('super-admin.cbt.subjects.destroy', $subject) }}" onsubmit="return confirm('Delete {{ $subject->name }}? This removes it from every exam body and any exams already created for it.');">
+                                    <form method="POST" action="{{ route('super-admin.cbt.subjects.destroy', $subject) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from('Delete '.($subject->name).'? This removes it from every exam body and any exams already created for it.') }});">
                                         @csrf @method('DELETE')
                                         <button type="submit" class="icon-btn icon-btn--delete icon-btn--sm" data-tooltip="Delete subject" aria-label="Delete subject">
                                             <i class="fa-solid fa-trash-can" aria-hidden="true"></i>

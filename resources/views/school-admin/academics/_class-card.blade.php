@@ -21,7 +21,7 @@
                 >
                     <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
                 </button>
-                <form method="POST" action="{{ route('academics.classes.destroy', $class) }}" onsubmit="return confirm('Delete {{ $class->name }}?');">
+                <form method="POST" action="{{ route('academics.classes.destroy', $class) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from('Delete '.($class->name).'?') }});">
                     @csrf @method('DELETE')
                     <button
                         type="submit"

@@ -46,7 +46,7 @@
                                 <td class="px-6 py-3 text-gray-600 dark:text-gray-300">{{ $assignment->student->class_name ?? 'N/A' }}</td>
                                 <td class="px-6 py-3 text-gray-600 dark:text-gray-300">{{ $assignment->pickup_point ?? 'N/A' }}</td>
                                 <td class="px-6 py-3">
-                                    <form method="POST" action="{{ route('transport.routes.assignments.destroy', $assignment) }}" onsubmit="return confirm('Remove {{ $assignment->student->fullName() }} from this route?');">
+                                    <form method="POST" action="{{ route('transport.routes.assignments.destroy', $assignment) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from('Remove '.($assignment->student->fullName()).' from this route?') }});">
                                         @csrf @method('DELETE')
                                         <button type="submit" class="icon-btn icon-btn--delete" data-tooltip="Remove from route" aria-label="Remove from route"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>
                                     </form>

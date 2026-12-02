@@ -73,7 +73,7 @@
                 <span x-show="state === 'saved'" x-cloak class="text-green-700 dark:text-green-400"><i class="fa-solid fa-circle-check mr-0.5" aria-hidden="true"></i> Saved</span>
                 <span x-show="state === 'error'" x-cloak class="text-red-700 dark:text-red-400"><i class="fa-solid fa-triangle-exclamation mr-0.5" aria-hidden="true"></i> Not saved yet. Trying again…</span>
             </span>
-            <button type="button" x-show="rated > 0" x-on:click="if (confirm('Clear all of {{ addslashes($student->first_name) }}\'s ratings?')) clearAll(Object.keys(ratings))" class="inline-flex items-center gap-1 font-semibold text-red-700 hover:underline dark:text-red-400"><i class="fa-solid fa-eraser text-[10px]" aria-hidden="true"></i> Clear all</button>
+            <button type="button" x-show="rated > 0" x-on:click="if (confirm({{ \Illuminate\Support\Js::from('Clear all of '.$student->first_name."'s ratings?") }})) clearAll(Object.keys(ratings))" class="inline-flex items-center gap-1 font-semibold text-red-700 hover:underline dark:text-red-400"><i class="fa-solid fa-eraser text-[10px]" aria-hidden="true"></i> Clear all</button>
         </div>
         <p x-show="needsRepush" x-cloak class="rounded-md bg-amber-50 px-2 py-1.5 text-[11px] text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
             This card is already in the Repository. Push it again so the published card shows these ratings.

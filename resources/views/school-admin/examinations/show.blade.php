@@ -72,7 +72,7 @@
                                 <td class="px-6 py-3">
                                     <div class="icon-btn-group">
                                         <a href="{{ route('examinations.scores', $subject) }}" class="icon-btn icon-btn--edit" data-tooltip="Enter scores" aria-label="Enter scores for {{ $subject->name }}"><i class="fa-solid fa-table-cells" aria-hidden="true"></i></a>
-                                        <form method="POST" action="{{ route('examinations.subjects.destroy', $subject) }}" onsubmit="return confirm('Remove {{ $subject->name }}? All scores for it will be deleted.');">
+                                        <form method="POST" action="{{ route('examinations.subjects.destroy', $subject) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from('Remove '.($subject->name).'? All scores for it will be deleted.') }});">
                                             @csrf @method('DELETE')
                                             <button type="submit" class="icon-btn icon-btn--delete" data-tooltip="Remove subject" aria-label="Remove {{ $subject->name }}"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>
                                         </form>

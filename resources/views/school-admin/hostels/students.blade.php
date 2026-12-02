@@ -48,7 +48,7 @@
                                 <td class="px-6 py-3 text-gray-600 dark:text-gray-300">{{ $allocation->student->class_name ?? 'N/A' }}</td>
                                 <td class="px-6 py-3 text-gray-600 dark:text-gray-300">{{ $allocation->allocated_date->format('M j, Y') }}</td>
                                 <td class="px-6 py-3">
-                                    <form method="POST" action="{{ route('hostels.allocations.destroy', $allocation) }}" onsubmit="return confirm('Vacate {{ $allocation->student->fullName() }} from this room?');">
+                                    <form method="POST" action="{{ route('hostels.allocations.destroy', $allocation) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from('Vacate '.($allocation->student->fullName()).' from this room?') }});">
                                         @csrf @method('DELETE')
                                         <button type="submit" class="icon-btn icon-btn--warn" data-tooltip="Vacate room" aria-label="Vacate room"><i class="fa-solid fa-door-open" aria-hidden="true"></i></button>
                                     </form>

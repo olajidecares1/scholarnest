@@ -173,7 +173,7 @@
                                         <td class="px-3 py-2 text-right">
                                             <div class="icon-btn-group justify-end">
                                                 <button type="button" @click="editing = true" class="icon-btn icon-btn--edit icon-btn--sm" data-tooltip="Edit grade" aria-label="Edit grade"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></button>
-                                                <form method="POST" action="{{ route('academics.grade-bands.destroy', $band) }}" onsubmit="return confirm('Remove grade {{ $band->letter }}?');" class="inline">
+                                                <form method="POST" action="{{ route('academics.grade-bands.destroy', $band) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from('Remove grade '.($band->letter).'?') }});" class="inline">
                                                     @csrf @method('DELETE')
                                                     <button type="submit" class="icon-btn icon-btn--delete icon-btn--sm" data-tooltip="Remove grade" aria-label="Remove grade"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>
                                                 </form>
@@ -287,7 +287,7 @@
                         <button type="button" @click="editingLevel = !editingLevel" class="icon-btn icon-btn--edit" data-tooltip="Edit level" aria-label="Edit level">
                             <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
                         </button>
-                        <form method="POST" action="{{ route('academics.levels.destroy', $level) }}" onsubmit="return confirm('Delete {{ $level->name }} and every class inside it?');">
+                        <form method="POST" action="{{ route('academics.levels.destroy', $level) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from('Delete '.($level->name).' and every class inside it?') }});">
                             @csrf @method('DELETE')
                             <button type="submit" class="icon-btn icon-btn--delete" data-tooltip="Delete level" aria-label="Delete level">
                                 <i class="fa-solid fa-trash-can" aria-hidden="true"></i>

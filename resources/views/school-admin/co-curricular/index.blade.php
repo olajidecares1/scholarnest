@@ -51,7 +51,7 @@
                         >
                             <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
                         </button>
-                        <form method="POST" action="{{ route('co-curricular.destroy', $activity) }}" onsubmit="return confirm('Remove {{ $activity->name }}?');">
+                        <form method="POST" action="{{ route('co-curricular.destroy', $activity) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from('Remove '.($activity->name).'?') }});">
                             @csrf @method('DELETE')
                             <button type="submit" class="icon-btn icon-btn--delete" data-tooltip="Delete activity" aria-label="Delete activity"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>
                         </form>

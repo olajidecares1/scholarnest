@@ -37,7 +37,7 @@
                             <i class="fa-solid {{ $isActive ? 'fa-toggle-off' : 'fa-toggle-on' }}" aria-hidden="true"></i>
                         </button>
                     </form>
-                    <form method="POST" action="{{ route('guardians.destroy', $guardian) }}" onsubmit="return confirm('Remove {{ $guardian->name }}? This unlinks all their children and cannot be undone.');">
+                    <form method="POST" action="{{ route('guardians.destroy', $guardian) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from('Remove '.($guardian->name).'? This unlinks all their children and cannot be undone.') }});">
                         @csrf @method('DELETE')
                         <button type="submit" class="icon-btn icon-btn--delete" data-tooltip="Delete guardian" aria-label="Delete guardian"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>
                     </form>
@@ -102,7 +102,7 @@
                                     </small>
                                 </span>
                             </a>
-                            <form method="POST" action="{{ route('guardians.children.destroy', [$guardian, $child]) }}" onsubmit="return confirm('Unlink {{ $child->fullName() }} from {{ $guardian->name }}?');">
+                            <form method="POST" action="{{ route('guardians.children.destroy', [$guardian, $child]) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from('Unlink '.($child->fullName()).' from '.($guardian->name).'?') }});">
                                 @csrf @method('DELETE')
                                 <button type="submit" class="icon-btn icon-btn--delete" data-tooltip="Unlink child" aria-label="Unlink {{ $child->fullName() }}"><i class="fa-solid fa-link-slash" aria-hidden="true"></i></button>
                             </form>

@@ -97,7 +97,7 @@
                                     <div class="icon-btn-group">
                                         <a href="{{ route('super-admin.schools.show', $school) }}" class="icon-btn icon-btn--view" data-tooltip="View school" aria-label="View school"><i class="fa-solid fa-eye" aria-hidden="true"></i></a>
                                         @if ($school->is_active)
-                                            <form method="POST" action="{{ route('super-admin.schools.deactivate', $school) }}" onsubmit="return confirm('Suspend {{ $school->name }}? Their admins will lose access immediately. This does not change their subscription.');">
+                                            <form method="POST" action="{{ route('super-admin.schools.deactivate', $school) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from('Suspend '.($school->name).'? Their admins will lose access immediately. This does not change their subscription.') }});">
                                                 @csrf
                                                 <button type="submit" class="icon-btn icon-btn--warn" data-tooltip="Suspend school" aria-label="Suspend school"><i class="fa-solid fa-circle-pause" aria-hidden="true"></i></button>
                                             </form>

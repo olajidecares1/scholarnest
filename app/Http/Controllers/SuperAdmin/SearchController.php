@@ -19,7 +19,14 @@ class SearchController extends Controller
             return response()->json(['schools' => [], 'users' => [], 'subscriptions' => []]);
         }
 
-        $schools = School::where('name', 'like', "%{$query}%")
+        // Each kind of result only for a team member allowed to open it: the
+        // search box is on every page, permissions or not, and used to show
+        // every school, every user's email address and every subscription.
+        $user = $request->user();
+        $like = '%'.addcslashes($query, '%_\\').'%';
+        $empty = collect();
+
+        $schools = ! $user->hasPermission('manage_schools') ? $empty : School::where('name', 'like', $like)
             ->limit(5)
             ->get()
             ->map(fn (School $school) => [
@@ -28,23 +35,24 @@ class SearchController extends Controller
                 'url' => route('super-admin.schools.show', $school),
             ]);
 
-        $users = User::where(fn ($q) => $q->where('name', 'like', "%{$query}%")->orWhere('email', 'like', "%{$query}%"))
+        $users = ! $user->hasPermission('manage_users') ? $empty : User::where(fn ($q) => $q->where('name', 'like', $like)->orWhere('email', 'like', $like))
             ->limit(5)
             ->get()
-            ->map(fn (User $user) => [
-                'title' => $user->name,
-                'subtitle' => $user->email,
-                'url' => route('super-admin.users.index', ['search' => $user->email]),
+            ->map(fn (User $found) => [
+                'title' => $found->name,
+                'subtitle' => $found->email,
+                'url' => route('super-admin.users.index', ['search' => $found->email]),
             ]);
 
-        $subscriptions = Subscription::with('school')
-            ->where('reference', 'like', "%{$query}%")
-            ->orWhereHas('school', fn ($q) => $q->where('name', 'like', "%{$query}%"))
+        $subscriptions = ! $user->hasPermission('manage_subscriptions') ? $empty : Subscription::with('school')
+            ->where(fn ($q) => $q->where('reference', 'like', $like)
+                ->orWhereHas('school', fn ($school) => $school->where('name', 'like', $like)))
             ->limit(5)
             ->get()
             ->map(fn (Subscription $subscription) => [
                 'title' => $subscription->reference,
-                'subtitle' => $subscription->school->name,
+                // A school deleted since keeps its subscription row.
+                'subtitle' => $subscription->school?->name ?? 'Deleted school',
                 'url' => route('super-admin.subscriptions.show', $subscription),
             ]);
 

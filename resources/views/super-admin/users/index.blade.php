@@ -79,7 +79,7 @@
                                     @if ($user->id === auth()->id())
                                         <span class="text-xs text-gray-400">You</span>
                                     @elseif ($user->is_active)
-                                        <form method="POST" action="{{ route('super-admin.users.deactivate', $user) }}" onsubmit="return confirm('Deactivate {{ $user->name }}?');">
+                                        <form method="POST" action="{{ route('super-admin.users.deactivate', $user) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from('Deactivate '.($user->name).'?') }});">
                                             @csrf
                                             <button type="submit" class="icon-btn icon-btn--warn" data-tooltip="Deactivate user" aria-label="Deactivate user"><i class="fa-solid fa-toggle-off" aria-hidden="true"></i></button>
                                         </form>

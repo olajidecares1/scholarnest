@@ -35,8 +35,8 @@
                     name="admin_role_id"
                     label="Role"
                     icon="M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06A1.65 1.65 0 004.6 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06A1.65 1.65 0 009 4.6a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"
-                    helper="Restricts what this team member can access. Leave as Full Access for none."
-                    :options="collect(['' => 'Full Access (no restrictions)'])->union($roles->pluck('name', 'id'))"
+                    :helper="$canGrantFullAccess ? 'Restricts what this team member can access. Leave as Full Access for none.' : 'Only roles with permissions you have yourself are listed. Full access can be given only by a full-access team member.'"
+                    :options="($canGrantFullAccess ? collect(['' => 'Full Access (no restrictions)']) : collect(['' => 'Choose a role']))->union($roles->pluck('name', 'id'))"
                     :selected="old('admin_role_id')"
                 />
 

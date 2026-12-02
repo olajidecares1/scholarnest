@@ -64,7 +64,7 @@
                                 <td class="px-6 py-3">
                                     <div class="icon-btn-group">
                                         <a href="{{ route('assignments.show', $assignment) }}" class="icon-btn icon-btn--edit" data-tooltip="Manage assignment" aria-label="Manage assignment"><i class="fa-solid fa-sliders" aria-hidden="true"></i></a>
-                                        <form method="POST" action="{{ route('assignments.destroy', $assignment) }}" onsubmit="return confirm('Delete {{ $assignment->title }}? All submissions will be removed.');">
+                                        <form method="POST" action="{{ route('assignments.destroy', $assignment) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from('Delete '.($assignment->title).'? All submissions will be removed.') }});">
                                             @csrf @method('DELETE')
                                             <button type="submit" class="icon-btn icon-btn--delete" data-tooltip="Delete assignment" aria-label="Delete assignment"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>
                                         </form>

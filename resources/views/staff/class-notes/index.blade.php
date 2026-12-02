@@ -181,7 +181,7 @@
                                     <i class="fa-solid fa-download" aria-hidden="true"></i>
                                 </a>
 
-                                <form method="POST" action="{{ route('staff.class-notes.destroy', [$school, $note]) }}" onsubmit="return confirm('Withdraw “{{ $note->title }}”? Students will no longer be able to open it.');">
+                                <form method="POST" action="{{ route('staff.class-notes.destroy', [$school, $note]) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from('Withdraw “'.($note->title).'”? Students will no longer be able to open it.') }});">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" class="icon-btn icon-btn--delete" data-tooltip="Withdraw" aria-label="Withdraw {{ $note->title }}">

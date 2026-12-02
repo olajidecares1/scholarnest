@@ -67,7 +67,7 @@ test('a restricted team member can only access permitted sections', function () 
         ->assertForbidden();
 });
 
-test('deleting a role clears it from team members instead of blocking them', function () {
+test('a role that team members still hold cannot be deleted, so nobody is promoted to full access', function () {
     $role = AdminRole::factory()->create(['permissions' => ['manage_payments']]);
     $member = User::factory()->create([
         'role' => UserRole::SuperAdmin,
@@ -77,8 +77,21 @@ test('deleting a role clears it from team members instead of blocking them', fun
 
     $this->actingAs($this->superAdmin)
         ->delete(route('super-admin.roles.destroy', $role))
-        ->assertRedirect();
+        ->assertRedirect()
+        ->assertSessionHasErrors('role');
 
-    expect($member->fresh()->admin_role_id)->toBeNull();
+    expect($member->fresh()->admin_role_id)->toBe($role->id)
+        ->and($member->fresh()->hasFullAccess())->toBeFalse()
+        ->and(AdminRole::find($role->id))->not->toBeNull();
+});
+
+test('a role nobody holds can be deleted', function () {
+    $role = AdminRole::factory()->create(['permissions' => ['manage_payments']]);
+
+    $this->actingAs($this->superAdmin)
+        ->delete(route('super-admin.roles.destroy', $role))
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
     expect(AdminRole::find($role->id))->toBeNull();
 });

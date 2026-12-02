@@ -106,7 +106,7 @@
                                         >
                                             <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
                                         </button>
-                                        <form method="POST" action="{{ route('library.destroy', $book) }}" onsubmit="return confirm('Remove {{ $book->title }}?');">
+                                        <form method="POST" action="{{ route('library.destroy', $book) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from('Remove '.($book->title).'?') }});">
                                             @csrf @method('DELETE')
                                             <button type="submit" class="icon-btn icon-btn--delete" data-tooltip="Delete book" aria-label="Delete book"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>
                                         </form>

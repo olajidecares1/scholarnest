@@ -70,7 +70,7 @@
                                         >
                                             <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
                                         </button>
-                                        <form method="POST" action="{{ route('news.destroy', $post) }}" onsubmit="return confirm('Remove &quot;{{ $post->title }}&quot;?');">
+                                        <form method="POST" action="{{ route('news.destroy', $post) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from('Remove &quot;'.($post->title).'&quot;?') }});">
                                             @csrf @method('DELETE')
                                             <button type="submit" class="icon-btn icon-btn--delete" data-tooltip="Delete post" aria-label="Delete post"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>
                                         </form>

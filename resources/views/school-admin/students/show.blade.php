@@ -128,7 +128,7 @@
                                         @endif
                                     </small>
                                 </div>
-                                <form method="POST" action="{{ route('students.guardians.destroy', [$student, $guardian]) }}" onsubmit="return confirm('Unlink {{ $guardian->name }} from {{ $student->fullName() }}?');">
+                                <form method="POST" action="{{ route('students.guardians.destroy', [$student, $guardian]) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from('Unlink '.($guardian->name).' from '.($student->fullName()).'?') }});">
                                     @csrf @method('DELETE')
                                     <button type="submit" class="icon-btn icon-btn--delete" data-tooltip="Unlink guardian" aria-label="Unlink {{ $guardian->name }}"><i class="fa-solid fa-link-slash" aria-hidden="true"></i></button>
                                 </form>

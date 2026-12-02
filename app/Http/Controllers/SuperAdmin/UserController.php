@@ -61,8 +61,10 @@ class UserController extends Controller
             ->with('status', "{$user->name} has been added as a school admin.");
     }
 
-    public function activate(User $user): RedirectResponse
+    public function activate(Request $request, User $user): RedirectResponse
     {
+        $this->refuseTeamAccountUnlessFullAccess($request, $user);
+
         $user->update(['is_active' => true]);
 
         AuditLog::record('user.activated', "Activated user {$user->name}.", $user);
@@ -70,14 +72,25 @@ class UserController extends Controller
         return back()->with('status', "{$user->name} has been activated.");
     }
 
-    public function deactivate(User $user): RedirectResponse
+    public function deactivate(Request $request, User $user): RedirectResponse
     {
         abort_if($user->id === auth()->id(), 403, 'You cannot deactivate your own account.');
+        $this->refuseTeamAccountUnlessFullAccess($request, $user);
 
         $user->update(['is_active' => false]);
 
         AuditLog::record('user.deactivated', "Deactivated user {$user->name}.", $user);
 
         return back()->with('status', "{$user->name} has been deactivated.");
+    }
+
+    /**
+     * AkademicNest Team accounts are switched on and off only by a member with
+     * full access: one trusted with school accounts could otherwise lock the
+     * platform's owner out, or switch a removed colleague back on.
+     */
+    private function refuseTeamAccountUnlessFullAccess(Request $request, User $user): void
+    {
+        abort_if($user->role === UserRole::SuperAdmin && ! $request->user()->hasFullAccess(), 403, 'Only a full-access team member can switch AkademicNest Team accounts on or off.');
     }
 }

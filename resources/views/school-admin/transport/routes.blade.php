@@ -59,7 +59,7 @@
                                         >
                                             <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
                                         </button>
-                                        <form method="POST" action="{{ route('transport.routes.destroy', $route) }}" onsubmit="return confirm('Delete {{ $route->name }}?');">
+                                        <form method="POST" action="{{ route('transport.routes.destroy', $route) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from('Delete '.($route->name).'?') }});">
                                             @csrf @method('DELETE')
                                             <button type="submit" class="icon-btn icon-btn--delete" data-tooltip="Delete route" aria-label="Delete route"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>
                                         </form>

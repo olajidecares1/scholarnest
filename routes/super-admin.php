@@ -43,7 +43,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::get(R::uri('super-admin.dashboard'), [SuperAdminDashboardController::class, 'index'])->name('dashboard');
 
-Route::get(R::uri('super-admin.search'), [SearchController::class, 'search'])->name('search');
+Route::get(R::uri('super-admin.search'), [SearchController::class, 'search'])->middleware('throttle:60,1')->name('search');
 
 Route::name('schools.')->middleware('permission:manage_schools')->group(function () {
     Route::get(R::uri('super-admin.schools.index'), [SchoolController::class, 'index'])->name('index');

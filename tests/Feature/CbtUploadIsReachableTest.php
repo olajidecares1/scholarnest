@@ -25,7 +25,7 @@ test('the AkademicNest Team sidebar links to the CBT uploader', function () {
         ->get(route('super-admin.cbt.index'))
         ->assertOk()
         ->assertSee(route('super-admin.cbt.uploads.index'))
-        ->assertSee('Upload CBT Document');
+        ->assertSee('Upload CBT');
 });
 
 test('an exam body page offers an upload, pre-selecting that body', function () {

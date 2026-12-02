@@ -22,7 +22,7 @@
                         <small class="block mt-3 text-sm text-gray-600 dark:text-gray-300">{{ $assignment->description }}</small>
                     @endif
                 </div>
-                <form method="POST" action="{{ route('assignments.destroy', $assignment) }}" onsubmit="return confirm('Delete {{ $assignment->title }}? All submissions will be removed.');">
+                <form method="POST" action="{{ route('assignments.destroy', $assignment) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from('Delete '.($assignment->title).'? All submissions will be removed.') }});">
                     @csrf @method('DELETE')
                     <button type="submit" class="icon-btn icon-btn--delete" data-tooltip="Delete assignment" aria-label="Delete assignment"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>
                 </form>

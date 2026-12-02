@@ -81,7 +81,7 @@
                                         >
                                             <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
                                         </button>
-                                        <form method="POST" action="{{ route('examinations.destroy', $examination) }}" onsubmit="return confirm('Delete {{ $examination->name }}? All subjects and scores will be removed.');">
+                                        <form method="POST" action="{{ route('examinations.destroy', $examination) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from('Delete '.($examination->name).'? All subjects and scores will be removed.') }});">
                                             @csrf @method('DELETE')
                                             <button type="submit" class="icon-btn icon-btn--delete" data-tooltip="Delete examination" aria-label="Delete examination"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>
                                         </form>

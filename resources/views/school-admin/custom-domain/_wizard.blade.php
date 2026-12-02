@@ -249,7 +249,7 @@
                                     >
                                         <i class="fa-solid fa-arrow-right-arrow-left" aria-hidden="true"></i>
                                     </button>
-                                    <form method="POST" action="{{ route('custom-domain.destroy', $domain) }}" onsubmit="return confirm('Remove {{ $domain->domain }}?');">
+                                    <form method="POST" action="{{ route('custom-domain.destroy', $domain) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from('Remove '.($domain->domain).'?') }});">
                                         @csrf @method('DELETE')
                                         <button type="submit" class="icon-btn icon-btn--delete" data-tooltip="Remove subdomain" aria-label="Remove subdomain"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>
                                     </form>

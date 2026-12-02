@@ -120,7 +120,7 @@
                                         <td class="px-6 py-2.5 text-gray-700 dark:text-gray-200">{{ $assignment->class_name }}</td>
                                         <td class="px-6 py-2.5 text-gray-700 dark:text-gray-200">{{ $assignment->subject ?? 'N/A' }}</td>
                                         <td class="px-6 py-2.5 text-right">
-                                            <form method="POST" action="{{ route('teacher-assignments.destroy', $assignment) }}" onsubmit="return confirm('Remove this assignment for {{ $staffMember->fullName() }}?');">
+                                            <form method="POST" action="{{ route('teacher-assignments.destroy', $assignment) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from('Remove this assignment for '.($staffMember->fullName()).'?') }});">
                                                 @csrf @method('DELETE')
                                                 <button type="submit" class="icon-btn icon-btn--delete icon-btn--sm" data-tooltip="Remove assignment" aria-label="Remove assignment"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>
                                             </form>

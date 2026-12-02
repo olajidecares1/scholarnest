@@ -117,7 +117,7 @@
                                         >
                                             <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
                                         </button>
-                                        <form method="POST" action="{{ route('events.destroy', $event) }}" onsubmit="return confirm('Delete {{ $event->title }}?');">
+                                        <form method="POST" action="{{ route('events.destroy', $event) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from('Delete '.($event->title).'?') }});">
                                             @csrf @method('DELETE')
                                             <button type="submit" class="icon-btn icon-btn--delete" data-tooltip="Delete event" aria-label="Delete event"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>
                                         </form>

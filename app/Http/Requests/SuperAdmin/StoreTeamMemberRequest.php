@@ -24,7 +24,20 @@ class StoreTeamMemberRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:'.User::class],
-            'admin_role_id' => ['nullable', 'integer', 'exists:'.AdminRole::class.',id'],
+            // Full access (no role) only from someone who has it; anyone
+            // else must pick a role, and one no stronger than their own.
+            'admin_role_id' => [
+                $this->user()?->hasFullAccess() ? 'nullable' : 'required',
+                'integer',
+                'exists:'.AdminRole::class.',id',
+                function (string $attribute, mixed $value, \Closure $fail) {
+                    $role = AdminRole::find($value);
+
+                    if ($role && ! $this->user()->canGrant($role->permissions ?? [])) {
+                        $fail('You can only give a team member a role with permissions you have yourself.');
+                    }
+                },
+            ],
             'password' => ['required', 'confirmed', Password::defaults(), new NotDerivedFromIdentity([
                 $this->input('name'),
                 $this->input('email'),

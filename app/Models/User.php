@@ -54,6 +54,42 @@ class User extends Authenticatable
         return $this->belongsTo(AdminRole::class);
     }
 
+    /**
+     * An AkademicNest Team member with no role: every permission, including
+     * ones added later. Only such a member may give full access to anyone.
+     */
+    public function hasFullAccess(): bool
+    {
+        return $this->role === UserRole::SuperAdmin && $this->admin_role_id === null;
+    }
+
+    /**
+     * The permissions this team member holds: every one for full access.
+     *
+     * @return list<string>
+     */
+    public function permissionKeys(): array
+    {
+        if ($this->role !== UserRole::SuperAdmin) {
+            return [];
+        }
+
+        return $this->hasFullAccess()
+            ? array_keys(AdminRole::PERMISSIONS)
+            : array_values($this->adminRole?->permissions ?? []);
+    }
+
+    /**
+     * Whether this member may hand out every one of $permissions: a member
+     * can never give anyone more than they hold themselves.
+     *
+     * @param  array<int, string>  $permissions
+     */
+    public function canGrant(array $permissions): bool
+    {
+        return $this->hasFullAccess() || array_diff($permissions, $this->permissionKeys()) === [];
+    }
+
     public function hasPermission(string $permission): bool
     {
         if ($this->role !== UserRole::SuperAdmin) {

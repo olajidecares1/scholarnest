@@ -318,9 +318,11 @@ test('the cbt menu only appears in the sidebar for admins with manage_cbt permis
 
     $this->actingAs($member)
         ->get(route('super-admin.dashboard'))
-        ->assertDontSee('All Exam Bodies');
+        ->assertDontSee(route('super-admin.cbt.index'), false)
+        ->assertDontSee(route('super-admin.cbt.uploads.index'), false);
 
     $this->actingAs($this->superAdmin)
         ->get(route('super-admin.dashboard'))
-        ->assertSee('All Exam Bodies');
+        ->assertSee(route('super-admin.cbt.index'), false)
+        ->assertSee(route('super-admin.cbt.uploads.index'), false);
 });

@@ -30,7 +30,7 @@
                     @foreach ($grants as $grant)
                         <span class="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-white py-1.5 pl-3 pr-1.5 text-sm text-gray-700 shadow-sm dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200">
                             {{ $grant->class_name }}
-                            <form method="POST" action="{{ route('cbt-practice.grants.destroy', $grant) }}" onsubmit="return confirm('Remove {{ $examBody->name }} access for {{ $grant->class_name }}?');">
+                            <form method="POST" action="{{ route('cbt-practice.grants.destroy', $grant) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from('Remove '.($examBody->name).' access for '.($grant->class_name).'?') }});">
                                 @csrf @method('DELETE')
                                 <button type="submit" class="icon-btn icon-btn--delete icon-btn--sm" data-tooltip="Remove access" aria-label="Remove access for {{ $grant->class_name }}">
                                     <i class="fa-solid fa-xmark" aria-hidden="true"></i>

@@ -146,7 +146,7 @@
                             >
                                 <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
                             </button>
-                            <form method="POST" action="{{ route('id-cards.templates.destroy', $template) }}" onsubmit="return confirm('Remove {{ $template->name }}?');">
+                            <form method="POST" action="{{ route('id-cards.templates.destroy', $template) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from('Remove '.($template->name).'?') }});">
                                 @csrf @method('DELETE')
                                 <button type="submit" class="icon-btn icon-btn--delete" data-tooltip="Delete template" aria-label="Delete template"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>
                             </form>

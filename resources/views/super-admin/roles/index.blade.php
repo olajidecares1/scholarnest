@@ -6,6 +6,12 @@
             </div>
         @endif
 
+        @error('role')
+            <div class="rounded-[5px] bg-red-50 p-4 text-sm font-medium text-red-700 dark:bg-red-900/30 dark:text-red-300 lg:rounded-[10px]" role="alert">
+                {{ $message }}
+            </div>
+        @enderror
+
         <div class="rounded-[5px] border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800 lg:rounded-[10px]">
             <div class="flex items-center justify-between border-b border-gray-100 px-5 py-4 dark:border-gray-700">
                 <div>
@@ -38,14 +44,19 @@
                                 <td class="px-5 py-3 text-gray-600 dark:text-gray-300">{{ count($role->permissions) }} permission(s)</td>
                                 <td class="px-5 py-3 text-gray-600 dark:text-gray-300">{{ $role->users_count }}</td>
                                 <td class="px-5 py-3">
+                                    {{-- A member's own role is changed only by a full-access member. --}}
+                                    @if (! $canGrantFullAccess && (int) auth()->user()->admin_role_id === (int) $role->id)
+                                        <span class="text-xs text-gray-600 dark:text-gray-300">Your role</span>
+                                    @else
                                     <div class="icon-btn-group">
                                         <a href="{{ route('super-admin.roles.edit', $role) }}" class="icon-btn icon-btn--edit" data-tooltip="Edit role" aria-label="Edit role"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></a>
-                                        <form method="POST" action="{{ route('super-admin.roles.destroy', $role) }}" onsubmit="return confirm('Delete {{ $role->name }}? Team members using it will get full access.');">
+                                        <form method="POST" action="{{ route('super-admin.roles.destroy', $role) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from('Delete '.$role->name.'? A role can be deleted only once nobody has it.') }});">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="icon-btn icon-btn--delete" data-tooltip="Delete role" aria-label="Delete role"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>
                                         </form>
                                     </div>
+                                    @endif
                                 </td>
                             </tr>
                         @empty

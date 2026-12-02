@@ -206,7 +206,7 @@
                                 >
                                     <i class="fa-solid fa-arrow-right-arrow-left" aria-hidden="true"></i>
                                 </button>
-                                <form method="POST" action="{{ route('super-admin.media.destroy', $item) }}" onsubmit="return confirm('Delete {{ $item->name }}? This cannot be undone.');">
+                                <form method="POST" action="{{ route('super-admin.media.destroy', $item) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from('Delete '.($item->name).'? This cannot be undone.') }});">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" class="icon-btn icon-btn--delete" data-tooltip="Delete media" aria-label="Delete media"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>
