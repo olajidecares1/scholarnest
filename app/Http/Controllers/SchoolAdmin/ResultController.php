@@ -261,6 +261,23 @@ class ResultController extends Controller
         ]);
     }
 
+    /**
+     * Positions in class on this class's report cards, this term: off by
+     * default (some schools do not want them), on when the School Admin chooses.
+     * Cards already in the Repository then need pushing again to match.
+     */
+    public function updatePositions(Request $request, Examination $examination): RedirectResponse
+    {
+        $this->authorizeSchoolOwnership($examination);
+
+        $validated = $request->validate(['show_positions' => ['required', 'boolean']]);
+        $examination->update(['show_positions' => (bool) $validated['show_positions']]);
+
+        return back()->with('status', $examination->show_positions
+            ? 'Positions are now shown on '.$examination->class_name.'\'s report cards. Push cards already in the Repository again so they show them too.'
+            : 'Positions are now hidden on '.$examination->class_name.'\'s report cards.');
+    }
+
     /** Save: put a comment on the admin's own list for good. */
     public function keepRemark(Request $request): JsonResponse
     {

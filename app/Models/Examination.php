@@ -29,6 +29,9 @@ class Examination extends Model
         'term',
         'session',
         'exam_date',
+        // Whether report cards show positions in class. Off unless the
+        // Class Teacher or School Admin turns it on for this class and term.
+        'show_positions',
     ];
 
     /**
@@ -41,6 +44,7 @@ class Examination extends Model
         return [
             'term' => ExamTerm::class,
             'exam_date' => 'date:Y-m-d',
+            'show_positions' => 'boolean',
         ];
     }
 

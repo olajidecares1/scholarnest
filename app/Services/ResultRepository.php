@@ -209,6 +209,13 @@ class ResultRepository
                 $fingerprint['ratings'] = $ratings;
             }
 
+            // Likewise positions: they count only when shown, so the cards
+            // published while every class had them off stay current, and
+            // turning positions on asks for each card to be pushed again.
+            if ($examination->show_positions) {
+                $fingerprint['positions'] = true;
+            }
+
             $fingerprints[$studentId] = hash('sha256', json_encode($fingerprint));
         }
 

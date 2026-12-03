@@ -97,6 +97,8 @@
                     :stale-count="count($staleStudentIds)"
                 />
 
+                <x-results.positions-switch class="mb-4" :examination="$examination" :url="route('staff.results.positions', [$school, $examination])" />
+
                 <x-results.saved-remarks-data
                     :items="$savedRemarks"
                     :suggested="$suggestedRemarks"

@@ -92,6 +92,10 @@
     $overallGrade = $summary['average'] === null ? 'N/A' : \App\Models\GradeBand::resolve($school, $summary['average']);
     $overallDescription = $summary['average'] === null ? null : \App\Models\GradeBand::describe($school, $summary['average']);
 
+    // Positions in class print only when the class teacher (or the School
+    // Admin) has turned them on for this class and term: off by default,
+    // as some schools do not want them on their cards.
+    $showPositions = (bool) ($examination->show_positions ?? false);
     $position = $summary['position'] ?? null;
     $positionLabel = $position ? $position.match (true) {
         in_array($position % 100, [11, 12, 13]) => 'th',
@@ -291,6 +295,10 @@
                             ['Position in Class', $positionLabel],
                             ['Attendance (%)', $attendance && $attendance['percent'] !== null ? $attendance['percent'].'%' : null],
                         ];
+
+                        if (! $showPositions) {
+                            $resultFacts = array_values(array_filter($resultFacts, fn ($row) => $row[0] !== 'Position in Class'));
+                        }
                     @endphp
 
                     <table style="border: 1.5px solid {{ $brandSecondary }}33; border-radius: 6px; margin-bottom: {{ $gap }};">
@@ -405,6 +413,10 @@
                             ['Number in Class', (string) $numberInClass, false, null],
                             ['Attendance Percentage', $attendance && $attendance['percent'] !== null ? $attendance['percent'].'%' : 'N/A', true, null],
                         ];
+
+                        if (! $showPositions) {
+                            $summaryRows = array_values(array_filter($summaryRows, fn ($row) => $row[0] !== 'Position in Class'));
+                        }
 
                         $attendanceRows = $attendance ? [
                             ['Total School Days', (string) ($attendance['school_days'] ?? $attendance['total']), false, null],

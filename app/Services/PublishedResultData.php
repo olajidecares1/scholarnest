@@ -73,6 +73,7 @@ class PublishedResultData
                 'session' => $examination->session,
                 'term' => $examination->term->value,
                 'exam_date' => $examination->exam_date?->toDateString(),
+                'show_positions' => (bool) $examination->show_positions,
             ],
 
             'subjects' => $this->snapshotSubjects($card['subjects']),
@@ -262,6 +263,9 @@ class PublishedResultData
             'session' => $payload['session'],
             'term' => $payload['term'],
             'exam_date' => $payload['exam_date'],
+            // Cards published before this existed carry no answer: off,
+            // as every class now starts.
+            'show_positions' => (bool) ($payload['show_positions'] ?? false),
         ]);
 
         $examination->id = $record->examination_id;

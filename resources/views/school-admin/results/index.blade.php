@@ -195,6 +195,8 @@
                         </div>
                     </div>
                 </div>
+                <x-results.positions-switch class="mb-4" :examination="$examination" :url="route('results.positions', $examination)" />
+
                 <x-results.saved-remarks-data
                     :items="$savedRemarks"
                     :suggested="$suggestedRemarks"

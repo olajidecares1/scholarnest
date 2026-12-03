@@ -176,6 +176,8 @@ Route::prefix('p/{school:portal_key}/staff-portal')->name('staff.')->group(funct
                 Route::put('/{examination}/students/{student}/remarks', [StaffResultController::class, 'updateRemarks'])->name('remarks');
                 // Affective Domain and Psychomotor Skill, 5 to 1, for the card.
                 Route::put('/{examination}/students/{student}/ratings', [StaffResultController::class, 'updateRatings'])->middleware('throttle:240,1')->name('ratings');
+                // Positions in class on this class's report cards: off by default.
+                Route::put('/{examination}/positions', [StaffResultController::class, 'updatePositions'])->name('positions');
 
                 // The teacher's own list of earlier comments: filled as they
                 // write, so the only thing to do by hand is take one off.

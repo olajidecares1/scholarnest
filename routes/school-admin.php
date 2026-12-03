@@ -309,6 +309,8 @@ Route::name('results.')->group(function () {
     // Behaviour and skills ratings, and the admin's own list of Class
     // Teacher's comments to pick from: as on a class teacher's Report Cards.
     Route::put(R::uri('results.ratings').'/{examination}/{student}', [ResultController::class, 'updateRatings'])->middleware('throttle:240,1')->name('ratings');
+    // Positions in class on a class's report cards: off by default.
+    Route::put(R::uri('results.positions').'/{examination}', [ResultController::class, 'updatePositions'])->name('positions');
     Route::post(R::uri('results.saved-remarks'), [ResultController::class, 'keepRemark'])->name('saved-remarks.store');
     Route::delete(R::uri('results.saved-remarks').'/{teacherRemark}', [ResultController::class, 'forgetRemark'])->name('saved-remarks.destroy');
 

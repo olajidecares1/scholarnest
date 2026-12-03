@@ -69,13 +69,14 @@
         <td style="padding: 0; border-top: 1.5px solid {{ $brandSecondary }};">
             <table>
                 <tr>
-                    @foreach ([
+                    {{-- The Session Position only where the card shows positions. --}}
+                    @foreach (array_filter([
                         ['Session Total Marks', \App\Support\Mark::format((float) $sessionSummary['total'], 2, true).' / '.$sessionSummary['max'], null],
                         ['Session Average', $pct($sessionSummary['average']).($sessionSummary['average'] !== null ? '%' : ''), null],
                         ['Session Grade', $sessionSummary['grade'].($sessionSummary['remark'] ? ' ('.strtoupper($sessionSummary['remark']).')' : ''), $sessionColor],
-                        ['Session Position', $sessionPositionLabel.($sessionPosition ? ' of '.$sessionSummary['numberInClass'] : ''), null],
-                    ] as [$label, $value, $color])
-                        <td style="width: 25%; padding: 5px 6px; text-align: center; font-size: 9px; {{ $loop->last ? '' : 'border-right: 1px solid #e5e7eb;' }}">
+                        ($showPositions ?? false) ? ['Session Position', $sessionPositionLabel.($sessionPosition ? ' of '.$sessionSummary['numberInClass'] : ''), null] : null,
+                    ]) as [$label, $value, $color])
+                        <td style="width: {{ ($showPositions ?? false) ? '25%' : '33.33%' }}; padding: 5px 6px; text-align: center; font-size: 9px; {{ $loop->last ? '' : 'border-right: 1px solid #e5e7eb;' }}">
                             <div style="font-size: 7.5px; font-weight: bold; text-transform: uppercase; color: {{ $brandSecondary }};">{{ $label }}</div>
                             <div style="font-weight: bold; color: {{ $color ?? '#111827' }};">{{ $value }}</div>
                         </td>

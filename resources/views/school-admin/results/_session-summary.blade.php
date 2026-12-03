@@ -66,13 +66,16 @@
         </tfoot>
     </table>
 
-    <div class="grid grid-cols-4 text-center text-[9px]" style="border-top: 1.5px solid {{ $brandSecondary }};">
-        @foreach ([
+    {{-- The Session Position only where the card shows positions (the
+         class teacher's choice, off by default): $showPositions comes from
+         the card this is part of. --}}
+    <div @class(['grid text-center text-[9px]', 'grid-cols-4' => $showPositions ?? false, 'grid-cols-3' => ! ($showPositions ?? false)]) style="border-top: 1.5px solid {{ $brandSecondary }};">
+        @foreach (array_filter([
             ['Session Total Marks', \App\Support\Mark::format((float) $sessionSummary['total'], 2, true).' / '.$sessionSummary['max']],
             ['Session Average', $pct($sessionSummary['average']).($sessionSummary['average'] !== null ? '%' : '')],
             ['Session Grade', $sessionSummary['grade'].($sessionSummary['remark'] ? ' ('.strtoupper($sessionSummary['remark']).')' : '')],
-            ['Session Position', $sessionPositionLabel.($sessionPosition ? ' of '.$sessionSummary['numberInClass'] : '')],
-        ] as [$label, $value])
+            ($showPositions ?? false) ? ['Session Position', $sessionPositionLabel.($sessionPosition ? ' of '.$sessionSummary['numberInClass'] : '')] : null,
+        ]) as [$label, $value])
             <div class="px-2 py-1.5 {{ $loop->last ? '' : 'border-r border-gray-200' }}">
                 <span class="block text-[7.5px] font-bold uppercase" style="color: {{ $brandSecondary }};">{{ $label }}</span>
                 <span class="block font-extrabold text-gray-900" @if ($label === 'Session Grade') style="color: {{ $sessionColor }};" @endif>{{ $value }}</span>
