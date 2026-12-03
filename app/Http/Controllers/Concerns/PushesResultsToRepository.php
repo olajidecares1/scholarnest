@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\Examination;
 use App\Models\Student;
 use App\Services\IncompleteResultException;
+use App\Services\ResultAlreadyPublishedException;
 use App\Services\ResultRepository;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
@@ -40,6 +41,11 @@ trait PushesResultsToRepository
             $record = app(ResultRepository::class)->publish($examination, $student, $actor, $actorName);
         } catch (IncompleteResultException $e) {
             return $this->refuse($request, $e->blockers);
+        } catch (ResultAlreadyPublishedException $e) {
+            return $this->alreadyPublished(
+                $request,
+                "{$student->fullName()}'s result has already been pushed to the Result Repository (on {$e->published->pushed_at->format('j M Y')}) and has not changed since. It cannot be pushed again unless a change is made to the result: a score, a comment or a rating.",
+            );
         }
 
         AuditLog::record(
@@ -77,15 +83,32 @@ trait PushesResultsToRepository
             $actorName,
         );
 
+        $unchanged = $outcome['unchanged'] ?? 0;
+
+        // Every card already in the Repository exactly as it is: nothing to
+        // push, and the person is told so in a way they cannot miss.
+        if ($outcome['published'] === 0 && $outcome['skipped'] === [] && $unchanged > 0) {
+            return $this->alreadyPublished(
+                $request,
+                "All {$unchanged} of {$examination->class_name}'s results have already been pushed to the Result Repository and none has changed since. They cannot be pushed again unless a change is made to a result: a score, a comment or a rating.",
+            );
+        }
+
         $message = match (true) {
-            $outcome['published'] === 0 => 'No results were ready to publish.',
+            $outcome['published'] === 0 && $outcome['skipped'] === [] => 'No results were ready to publish.',
+            $outcome['published'] === 0 => 'No results were pushed. '.count($outcome['skipped']).' were not ready and were left out.',
             $outcome['skipped'] === [] => "{$outcome['published']} result(s) pushed to the Result Repository.",
             default => "{$outcome['published']} result(s) pushed. "
                 .count($outcome['skipped']).' were not ready and were left out.',
         };
 
+        if ($unchanged > 0) {
+            $message .= " {$unchanged} already pushed and unchanged since were left as they are.";
+        }
+
         return $this->done($request, $message, [
             'published' => $outcome['published'],
+            'unchanged' => $unchanged,
 
             // Named, with their own reason each. A count of what was skipped
             // is a number the school then has to go hunting through a register
@@ -107,6 +130,19 @@ trait PushesResultsToRepository
         }
 
         return back()->withErrors(['repository' => implode(' ', $blockers)]);
+    }
+
+    /**
+     * Pushed already, and nothing has changed: shown as an alert the person
+     * has to acknowledge (x-flash-alert), not a banner to scroll past.
+     */
+    private function alreadyPublished(Request $request, string $message): JsonResponse|RedirectResponse
+    {
+        if ($request->wantsJson()) {
+            return response()->json(['message' => $message, 'already_published' => true], 409);
+        }
+
+        return back()->with('alert', ['title' => 'Already pushed', 'message' => $message]);
     }
 
     /**

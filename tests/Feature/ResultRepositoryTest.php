@@ -170,10 +170,17 @@ test('a total with no test or exam mark behind it is refused', function () {
     expect(RepositoryResult::count())->toBe(0);
 });
 
-test('pushing again updates the same record instead of duplicating it', function () {
-    gradeSubject($this->examination, $this->student, 'Mathematics', 30, 42);
+test('pushing again after a change updates the same record instead of duplicating it', function () {
+    $subject = gradeSubject($this->examination, $this->student, 'Mathematics', 30, 42);
 
     $this->actingAs($this->admin)->post(route('results.push', [$this->examination, $this->student]));
+
+    // Unchanged: refused (App\Services\ResultAlreadyPublishedException).
+    $this->actingAs($this->admin)->post(route('results.push', [$this->examination, $this->student]))->assertSessionHas('alert');
+    expect(RepositoryResult::sole()->version)->toBe(1);
+
+    ExaminationScore::where('examination_subject_id', $subject->id)->where('student_id', $this->student->id)
+        ->update(['exam_score' => 45, 'score' => 75]);
     $this->actingAs($this->admin)->post(route('results.push', [$this->examination, $this->student]));
 
     expect(RepositoryResult::count())->toBe(1)

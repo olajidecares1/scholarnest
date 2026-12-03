@@ -44,6 +44,7 @@ class ResultRepository
      * @param  Model  $pushedBy  The School Admin or member of staff responsible.
      *
      * @throws IncompleteResultException
+     * @throws ResultAlreadyPublishedException when the card is already published exactly as it is now.
      * @throws RuntimeException when the pupil, examination and school do not belong together.
      */
     public function publish(Examination $examination, Student $student, Model $pushedBy, string $pushedByName): RepositoryResult
@@ -57,6 +58,16 @@ class ResultRepository
         $card = ReportCardData::for($examination, $student);
         $payload = $this->publishedData->snapshot($card);
         $fingerprint = $this->fingerprintOf($examination, $student);
+
+        // Already published, and nothing has changed: the same marks,
+        // remarks and ratings (the fingerprint) AND the same card (a
+        // classmate's marks can move the position without touching this
+        // pupil's own). Another push would add a version saying the same.
+        $published = $this->find($examination->school, $student, $examination);
+
+        if ($published && $published->source_fingerprint === $fingerprint && $this->sameCard($published->payload, $payload)) {
+            throw new ResultAlreadyPublishedException($published);
+        }
 
         return DB::transaction(function () use ($examination, $student, $pushedBy, $pushedByName, $payload, $fingerprint) {
             // Locked on the identifying key, so two people pressing the button
@@ -106,7 +117,7 @@ class ResultRepository
      * unfinished cards should publish thirty-eight and say which two are
      * waiting, not make the school find them by hand.
      *
-     * @return array{published: int, skipped: array<string, list<string>>}
+     * @return array{published: int, skipped: array<string, list<string>>, unchanged: int}
      */
     public function publishClass(Examination $examination, Model $pushedBy, string $pushedByName): array
     {
@@ -119,6 +130,7 @@ class ResultRepository
 
         $published = 0;
         $skipped = [];
+        $unchanged = 0;
 
         foreach ($students as $student) {
             try {
@@ -126,10 +138,25 @@ class ResultRepository
                 $published++;
             } catch (IncompleteResultException $e) {
                 $skipped[$student->fullName()] = $e->blockers;
+            } catch (ResultAlreadyPublishedException) {
+                // Already in the Repository as it is: left as it is.
+                $unchanged++;
             }
         }
 
-        return ['published' => $published, 'skipped' => $skipped];
+        return ['published' => $published, 'skipped' => $skipped, 'unchanged' => $unchanged];
+    }
+
+    /**
+     * Whether a published card and a fresh snapshot say the same thing,
+     * compared as they are stored (JSON), so 85 and 85.0 are not a change.
+     *
+     * @param  array<string, mixed>|null  $published
+     * @param  array<string, mixed>  $fresh
+     */
+    private function sameCard(?array $published, array $fresh): bool
+    {
+        return $published !== null && $published == json_decode((string) json_encode($fresh), true);
     }
 
     /**

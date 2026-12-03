@@ -46,8 +46,8 @@
             <button
                 type="submit"
                 class="icon-btn icon-btn--view icon-btn--sm"
-                data-tooltip="{{ $published === null ? 'Push to Repository' : 'Re-push, replacing the published version' }}"
-                aria-label="{{ $published === null ? 'Push this result to the Repository' : 'Push this result again, replacing the published version' }}"
+                data-tooltip="{{ $published === null ? 'Push to Repository' : ($isStale ? 'Push the changes, replacing the published version' : 'Already pushed: can be pushed again only after a change') }}"
+                aria-label="{{ $published === null ? 'Push this result to the Repository' : ($isStale ? 'Push this result again with its changes' : 'Already pushed and unchanged') }}"
             >
                 <i class="fa-solid {{ $published === null ? 'fa-cloud-arrow-up' : 'fa-arrows-rotate' }}" aria-hidden="true"></i>
             </button>
