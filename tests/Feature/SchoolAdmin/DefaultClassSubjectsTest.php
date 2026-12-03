@@ -9,6 +9,9 @@
 use App\Enums\ClassStream;
 use App\Enums\UserRole;
 use App\Models\AcademicLevel;
+use App\Models\Examination;
+use App\Models\ExaminationScore;
+use App\Models\ExaminationSubject;
 use App\Models\School;
 use App\Models\SchoolClass;
 use App\Models\Student;
@@ -47,6 +50,14 @@ const PRIMARY_SUBJECTS = [
     'Phonics', 'Yoruba / Igbo', 'Handwriting', 'Computer', 'Music',
 ];
 
+// Primary 1, 2 and 3 (3 December 2026): with PHE, and Yoruba, Igbo and
+// Hausa separately in place of the combined Yoruba / Igbo.
+const PRIMARY_1_3_SUBJECTS = [
+    'Mathematics', 'English', 'History', 'CCA', 'French', 'Quantitative Reasoning',
+    'Verbal Reasoning', 'Social Studies', 'CRS', 'Civic Education', 'Basic Science', 'Basic Technology',
+    'PHE', 'Phonics', 'Yoruba', 'Igbo', 'Hausa', 'Handwriting', 'Computer', 'Music',
+];
+
 const JSS_1_SUBJECTS = [
     'English Language', 'Mathematics', 'Intermediate Science', 'Social and Citizenship Studies',
     'Nigerian History', 'Business Studies', 'CRS', 'PHE', 'Diction', 'French', 'Music',
@@ -75,6 +86,7 @@ test('every list comes from config/subjects.php, in result-sheet order', functio
     expect(DefaultClassSubjects::namesForGroup('reception'))->toBe(RECEPTION_SUBJECTS)
         ->and(DefaultClassSubjects::namesForGroup('nursery_1'))->toBe(NURSERY_1_SUBJECTS)
         ->and(DefaultClassSubjects::namesForGroup('nursery_2'))->toBe(NURSERY_2_SUBJECTS)
+        ->and(DefaultClassSubjects::namesForGroup('primary_1_3'))->toBe(PRIMARY_1_3_SUBJECTS)
         ->and(DefaultClassSubjects::namesForGroup('primary'))->toBe(PRIMARY_SUBJECTS)
         ->and(DefaultClassSubjects::namesForGroup('jss_1'))->toBe(JSS_1_SUBJECTS)
         ->and(DefaultClassSubjects::namesForGroup('jss_2_3'))->toBe(JSS_2_3_SUBJECTS)
@@ -94,7 +106,8 @@ test('a newly set up school has the default subjects for every class, with nothi
         'Nursery 1' => NURSERY_1_SUBJECTS,
         'Nursery 2' => NURSERY_2_SUBJECTS,
         'Nursery 3' => NURSERY_2_SUBJECTS,
-        'Primary 1' => PRIMARY_SUBJECTS,
+        'Primary 1' => PRIMARY_1_3_SUBJECTS,
+        'Primary 3' => PRIMARY_1_3_SUBJECTS,
         'Primary 6' => PRIMARY_SUBJECTS,
         'JSS 1' => JSS_1_SUBJECTS,
         'JSS 2' => JSS_2_3_SUBJECTS,
@@ -126,7 +139,8 @@ test('a school that registers gets the default subjects for every class', functi
     $school = School::where('name', 'Brightfield College')->firstOrFail();
 
     expect($school->offeredSubjectsFor('Nursery 1')->all())->toBe(NURSERY_1_SUBJECTS)
-        ->and($school->offeredSubjectsFor('Primary 3')->all())->toBe(PRIMARY_SUBJECTS)
+        ->and($school->offeredSubjectsFor('Primary 3')->all())->toBe(PRIMARY_1_3_SUBJECTS)
+        ->and($school->offeredSubjectsFor('Primary 6')->all())->toBe(PRIMARY_SUBJECTS)
         ->and($school->offeredSubjectsFor('JSS 1')->all())->toBe(JSS_1_SUBJECTS);
 });
 
@@ -140,7 +154,8 @@ test('a class added later starts with its default subjects', function (string $l
     expect($this->school->offeredSubjectsFor($class)->all())->toBe($subjects);
 })->with([
     ['Nursery', 'Nursery 2 Gold', NURSERY_2_SUBJECTS],
-    ['Primary', 'Primary 3B', PRIMARY_SUBJECTS],
+    ['Primary', 'Primary 3B', PRIMARY_1_3_SUBJECTS],
+    ['Primary', 'Primary 6B', PRIMARY_SUBJECTS],
     ['Primary', 'Primary 4B', ['Mathematics', 'English', 'BST', 'RNV', 'CCA', 'History', 'Phonics', 'Music', 'French', 'Computer', 'Yoruba', 'Igbo', 'Quantitative Reasoning', 'Verbal Reasoning', 'Handwriting']],
     ['JSS', 'JSS 1 Gold', JSS_1_SUBJECTS],
     ['Junior Secondary', 'Year 8', JSS_2_3_SUBJECTS],
@@ -175,7 +190,8 @@ test('class names are recognised however they are written', function (string $na
     ['Reception', null, 'reception'], ['KG 2', null, 'reception'], ['Kindergarten', null, 'reception'],
     ['Creche', null, 'reception'], ['Pre-Nursery', null, 'reception'],
     ['Nursery 1', null, 'nursery_1'], ['Nursery 2', null, 'nursery_2'], ['Nursery 3', null, 'nursery_2'],
-    ['Primary 1', null, 'primary'], ['Pry 5', null, 'primary_4_5'], ['Basic 4', null, 'primary_4_5'], ['Primary 6', null, 'primary'], ['Basic 3', null, 'primary'],
+    ['Primary 1', null, 'primary_1_3'], ['Pry 2', null, 'primary_1_3'], ['Basic 3', null, 'primary_1_3'], ['Primary 3B', null, 'primary_1_3'],
+    ['Pry 5', null, 'primary_4_5'], ['Basic 4', null, 'primary_4_5'], ['Primary 6', null, 'primary'], ['Primary', null, 'primary'],
     ['JSS 1', null, 'jss_1'], ['jss2', null, 'jss_2_3'], ['J.S.S. 3', null, 'jss_2_3'], ['JS 1', null, 'jss_1'],
     ['Basic 7', null, 'jss_1'], ['Basic 9', null, 'jss_2_3'], ['Year 7', 'JSS', 'jss_1'], ['Year 9', 'Junior Secondary', 'jss_2_3'],
     ['SS 1 Science', null, 'sss_science'], ['SSS 2 Art', null, 'sss_art'], ['S.S. 3 Commercial', null, 'sss_commercial'],
@@ -221,7 +237,8 @@ test('the class subjects page lists the class\'s default subjects, numbered and 
     }
 })->with([
     ['Nursery 1', NURSERY_1_SUBJECTS, 'Nursery 1'],
-    ['Primary 2', PRIMARY_SUBJECTS, 'Primary'],
+    ['Primary 2', PRIMARY_1_3_SUBJECTS, 'Primary 1–3'],
+    ['Primary 6', PRIMARY_SUBJECTS, 'Primary'],
     ['JSS 1', JSS_1_SUBJECTS, 'JSS 1'],
 ]);
 
@@ -339,4 +356,38 @@ test('the update adds the new subjects to SS Science, Art and Commercial classes
     expect($this->school->offeredSubjectsFor('SS 2 Science')->all())->toContain(...$new)
         ->and($this->school->offeredSubjectsFor('SS 2 Art')->all())->toContain('Marketing', 'Data Processing', 'Yoruba', 'Igbo', 'Hausa')
         ->and($this->school->offeredSubjectsFor('SS 2 Commercial')->all())->toContain('Marketing', 'Yoruba', 'Igbo', 'Hausa');
+});
+
+test('Primary 1, 2 and 3 take PHE, Yoruba, Igbo and Hausa by default; Primary 6 does not', function (string $class) {
+    $level = AcademicLevel::factory()->create(['school_id' => $this->school->id, 'name' => 'Primary']);
+    foreach ([$class, 'Primary 6'] as $name) {
+        SchoolClass::factory()->create(['school_id' => $this->school->id, 'academic_level_id' => $level->id, 'name' => $name]);
+    }
+
+    DefaultClassSubjects::ensureFor($this->school);
+
+    expect($this->school->offeredSubjectsFor($class)->all())->toContain('PHE', 'Yoruba', 'Igbo', 'Hausa')->not->toContain('Yoruba / Igbo')
+        ->and($this->school->offeredSubjectsFor('Primary 6')->all())->toBe(PRIMARY_SUBJECTS);
+})->with(['Primary 1', 'Primary 2', 'Primary 3', 'Pry 2', 'Basic 3', 'Primary 1 Gold']);
+
+test('an existing Primary 2 is brought in line: Yoruba / Igbo with scores keeps them, the new subjects are added', function () {
+    $level = AcademicLevel::factory()->create(['school_id' => $this->school->id, 'name' => 'Primary']);
+    SchoolClass::factory()->create(['school_id' => $this->school->id, 'academic_level_id' => $level->id, 'name' => 'Primary 2']);
+
+    // As on the live site before this update: Primary 2 on the Primary list,
+    // with a Yoruba / Igbo score already entered this term.
+    foreach (PRIMARY_SUBJECTS as $name) {
+        $subject = Subject::firstOrCreate(['name' => $name], ['category' => 'general']);
+        SubjectOffering::factory()->create(['school_id' => $this->school->id, 'class_name' => 'Primary 2', 'subject_id' => $subject->id, 'is_default' => true]);
+    }
+    $examination = Examination::factory()->create(['school_id' => $this->school->id, 'class_name' => 'Primary 2']);
+    $yorubaIgbo = ExaminationSubject::factory()->create(['examination_id' => $examination->id, 'name' => 'Yoruba / Igbo', 'max_score' => 100]);
+    $pupil = Student::factory()->create(['school_id' => $this->school->id, 'class_name' => 'Primary 2']);
+    ExaminationScore::factory()->create(['examination_subject_id' => $yorubaIgbo->id, 'student_id' => $pupil->id, 'score' => 72]);
+
+    (require database_path('migrations/2026_12_03_120000_primary_1_3_phe_and_nigerian_languages.php'))->up();
+
+    expect($this->school->offeredSubjectsFor('Primary 2')->all())->toBe(PRIMARY_1_3_SUBJECTS)
+        ->and(ExaminationScore::where('examination_subject_id', $yorubaIgbo->id)->value('score'))->toEqual(72)
+        ->and(ExaminationSubject::find($yorubaIgbo->id))->not->toBeNull();
 });

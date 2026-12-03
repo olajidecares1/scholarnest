@@ -52,14 +52,14 @@ test('Basic 4 and Basic 5 get exactly the list on the school\'s paper, in its or
         ->and(offered($this->school, $class))->toBe(PRIMARY_4_5_SUBJECTS);
 })->with(['Basic 4', 'Basic 5', 'Primary 4', 'Primary 5', 'Basic 4 Gold']);
 
-test('Basic 1 to 3 and 6 keep the primary list', function (string $class) {
+test('Basic 1 to 3 take the Primary 1–3 list and Basic 6 keeps the primary list, neither with BST or RNV', function (string $class, string $group) {
     $schoolClass = primaryClass($this, $class);
     DefaultClassSubjects::ensureForClass($schoolClass);
 
-    expect(offered($this->school, $class))->toBe(DefaultClassSubjects::namesForGroup('primary'))
-        ->and(offered($this->school, $class))->toContain('Basic Science', 'Social Studies', 'Yoruba / Igbo')
+    expect(offered($this->school, $class))->toBe(DefaultClassSubjects::namesForGroup($group))
+        ->and(offered($this->school, $class))->toContain('Basic Science', 'Social Studies')
         ->and(offered($this->school, $class))->not->toContain('BST', 'RNV');
-})->with(['Basic 1', 'Basic 3', 'Basic 6']);
+})->with([['Basic 1', 'primary_1_3'], ['Basic 3', 'primary_1_3'], ['Basic 6', 'primary']]);
 
 test('an existing Basic 4 is brought in line, and no entered score is lost', function () {
     // As it stood before: the old primary list.

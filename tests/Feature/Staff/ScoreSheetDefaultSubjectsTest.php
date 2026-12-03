@@ -80,7 +80,7 @@ test('opening the page again creates nothing twice', function () {
     $this->actingAs($this->teacher, 'staff')->get(route('staff.exams.index', $this->school))->assertOk();
 
     $examination = Examination::where('school_id', $this->school->id)->where('class_name', 'Primary 1')->sole();
-    expect($examination->subjects()->count())->toBe(count(DefaultClassSubjects::namesForGroup('primary')));
+    expect($examination->subjects()->count())->toBe(count(DefaultClassSubjects::namesForGroup('primary_1_3')));
 });
 
 test('an examination the admin created empty is filled with the class subjects', function () {

@@ -104,6 +104,35 @@ return [
             ],
         ],
 
+        // Primary 1, 2 and 3 (3 December 2026): the Primary list with PHE,
+        // and Yoruba, Igbo and Hausa as three separate subjects in place of
+        // the combined "Yoruba / Igbo". Primary 6 keeps the Primary list.
+        'primary_1_3' => [
+            'label' => 'Primary 1–3',
+            'subjects' => [
+                'Mathematics',
+                'English',
+                'History',
+                'CCA',
+                'French',
+                'Quantitative Reasoning',
+                'Verbal Reasoning',
+                'Social Studies',
+                'CRS',
+                'Civic Education',
+                'Basic Science',
+                'Basic Technology',
+                'PHE',
+                'Phonics',
+                'Yoruba',
+                'Igbo',
+                'Hausa',
+                'Handwriting',
+                'Computer',
+                'Music',
+            ],
+        ],
+
         'primary' => [
             'label' => 'Primary',
             'subjects' => [
