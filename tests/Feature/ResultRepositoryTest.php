@@ -310,6 +310,18 @@ test('the repository page filters by class, academic year and term', function ()
         ->assertSee($this->student->admission_number);
 });
 
+test('the stored card is laid out at its own width and scaled to fit, so it does not collapse on a phone', function () {
+    gradeSubject($this->examination, $this->student, 'Mathematics');
+    $this->actingAs($this->admin)->post(route('results.push', [$this->examination, $this->student]));
+
+    $this->actingAs($this->admin)
+        ->get(route('result-repository.index', ['class' => 'JSS 1', 'session' => '2025/2026', 'term' => 'first']))
+        ->assertOk()
+        ->assertSee('x-ref="sheet"', false)
+        ->assertSee('style="width: 768px;"', false)
+        ->assertSee("transform: 'scale(' + scale + ')'", false);
+});
+
 test('a teacher has no route to the Repository page', function () {
     // Refused outright rather than redirected to a sign-in they already have.
     // Publishing into the repository and administering it are different jobs.

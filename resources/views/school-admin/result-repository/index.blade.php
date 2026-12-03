@@ -72,6 +72,24 @@
                     error: null,
                     html: '',
                     meta: '',
+                    // The card is laid out at its own width (768px, as printed)
+                    // and scaled down to the space there is, as the Results
+                    // page's preview does. Dropped in at a phone's width, its
+                    // columns collapsed into one-letter-wide strips.
+                    scale: 1,
+                    sheetHeight: 0,
+                    fit() {
+                        const frame = this.$refs.frame;
+                        const sheet = this.$refs.sheet;
+
+                        if (! frame || ! sheet || ! this.html) {
+                            return;
+                        }
+
+                        this.scale = Math.min(1, frame.clientWidth / 768);
+                        this.sheetHeight = sheet.scrollHeight;
+                    },
+
                     async view(url) {
                         this.open = true;
                         this.loading = true;
@@ -89,6 +107,7 @@
                             const data = await response.json();
 
                             this.html = data.report_card_html;
+                            this.$nextTick(() => requestAnimationFrame(() => requestAnimationFrame(() => this.fit())));
                             this.meta = 'Pushed ' + data.pushed_at + ' by ' + data.pushed_by
                                 + (data.version > 1 ? ' · version ' + data.version : '');
                         } catch (e) {
@@ -195,6 +214,7 @@
                 <div
                     x-show="open"
                     x-cloak
+                    @resize.window.debounce.100ms="fit()"
                     @keydown.escape.window="open = false"
                     class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-gray-900/60 p-4 sm:p-8"
                 >
@@ -209,10 +229,14 @@
                             </button>
                         </div>
 
-                        <div class="max-h-[75vh] overflow-y-auto p-5">
+                        <div class="max-h-[75vh] overflow-y-auto p-3 sm:p-5">
                             <small x-show="loading" class="block py-10 text-center text-sm text-gray-500">Loading…</small>
                             <p x-show="error" x-cloak class="py-10 text-center text-sm text-red-600" x-text="error"></p>
-                            <div x-show="!loading && !error" x-html="html"></div>
+                            {{-- The frame takes the scaled card's height, so the
+                                 box scrolls to its foot and no further. --}}
+                            <div x-show="!loading && !error" x-ref="frame" class="w-full overflow-hidden" :style="{ height: sheetHeight ? Math.ceil(sheetHeight * scale) + 'px' : null }">
+                                <div x-ref="sheet" x-html="html" class="origin-top-left" style="width: 768px;" :style="{ transform: 'scale(' + scale + ')' }"></div>
+                            </div>
                         </div>
                     </div>
                 </div>
