@@ -8,6 +8,12 @@
     // argument by matching brackets, and a multi-line array with string
     // concatenation in it defeats that, it reads the first "]" it likes and
     // reports an unclosed bracket, swallowing the rest of the file.
+    // Signed in to this portal: where its installed app reports itself, and
+    // the devices it has already been opened on as an app, so the Install
+    // button can say "already installed". See App\Models\AppInstall.
+    $pwaOwner = $app->guard() ? auth($app->guard())->user() : null;
+    $pwaOwner = $pwaOwner && (int) $pwaOwner->school_id === (int) $school->id ? $pwaOwner : null;
+
     $pwaSettings = [
         'name' => $pwa->shortName(),
         'portal' => $app->value,
@@ -28,6 +34,9 @@
         // Sign-outs, payments and the like, and pages never to fetch in the
         // background, by route name, see App\Support\OfflineRoutes.
         'offlineRoutes' => \App\Support\OfflineRoutes::patterns(),
+
+        'installedUrl' => $pwaOwner ? route('pwa.installed', [$school, $app->value], absolute: false) : null,
+        'installedDevices' => $pwaOwner ? \App\Models\AppInstall::devicesFor($pwaOwner, $app) : [],
     ];
 @endphp
 

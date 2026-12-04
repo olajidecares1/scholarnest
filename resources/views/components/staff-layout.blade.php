@@ -63,6 +63,8 @@
                     @endif
                 </div>
 
+                <x-install-app-button />
+
                 <button
                     type="button"
                     x-data="{ dark: document.documentElement.classList.contains('dark') }"

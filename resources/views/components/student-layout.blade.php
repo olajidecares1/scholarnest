@@ -76,6 +76,8 @@
                     @endif
                 </div>
 
+                <x-install-app-button />
+
                 <div class="flex items-center gap-2.5 rounded-[8px] border border-gray-200 bg-gray-50 px-2 py-1.5 dark:border-gray-700 dark:bg-gray-900">
                     {{-- Messages sit beside the bell, as they would on a phone.
                          The bell keeps its dropdown; this is the envelope. --}}

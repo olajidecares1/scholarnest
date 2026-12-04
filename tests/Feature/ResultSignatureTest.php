@@ -8,6 +8,7 @@ use App\Models\Staff;
 use App\Models\User;
 use App\Services\GoldSignature;
 use App\Services\PublishedResultData;
+use App\Support\PdfImage;
 use App\Support\PrincipalSignature;
 use App\Support\ReportCardSample;
 use Illuminate\Support\Facades\Storage;
@@ -165,8 +166,8 @@ test('both signatures print on the card, each from its own owner', function () {
 
     // Each laid on white first, so nothing see-through reaches dompdf.
     expect($print)
-        ->toContain(basename(\App\Support\PdfImage::flat(app(GoldSignature::class)->absolutePathFor('admin-signatures/principal.png'), 900)))
-        ->toContain(basename(\App\Support\PdfImage::flat(app(GoldSignature::class)->ownInkAbsolutePathFor('staff-signatures/teacher.png'), 900)));
+        ->toContain(basename(PdfImage::flat(app(GoldSignature::class)->absolutePathFor('admin-signatures/principal.png'), 900)))
+        ->toContain(basename(PdfImage::flat(app(GoldSignature::class)->ownInkAbsolutePathFor('staff-signatures/teacher.png'), 900)));
 });
 
 test('an unsigned card prints an empty line rather than somebody else\'s mark', function () {

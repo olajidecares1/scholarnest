@@ -18,9 +18,10 @@ beforeEach(function () {
     ]);
 });
 
-function reportCardFaces(School $school): array
+function reportCardFaces(School $school, bool $positions = false): array
 {
     $data = ReportCardSample::for($school);
+    $data['examination']->show_positions = $positions;
 
     return [
         'screen' => view('school-admin.results._report-card', $data)->render(),
@@ -48,8 +49,7 @@ test('both cards print the same figures', function () {
             ->and($html)->toContain('Chinedu Okafor')
             ->and($html)->toContain('Primary 6')
             ->and($html)->toContain('78.7%')      // the computed average
-            ->and($html)->toContain('787')        // total marks obtained
-            ->and($html)->toContain('3rd');       // position in class
+            ->and($html)->toContain('787');       // total marks obtained
     }
 });
 
@@ -159,4 +159,15 @@ test('the school\'s own motto beats what its website says', function () {
 
     expect($html)->toContain('What Settings says')
         ->and($html)->not->toContain('What the website says');
+});
+
+test('both cards print the position only when the class shows positions', function () {
+    // Off by default, see the show_positions column; on, both faces agree.
+    foreach (reportCardFaces($this->school) as $html) {
+        expect($html)->not->toContain('3rd');
+    }
+
+    foreach (reportCardFaces($this->school, positions: true) as $html) {
+        expect($html)->toContain('3rd');
+    }
 });

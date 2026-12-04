@@ -4,13 +4,16 @@ namespace App\Http\Controllers;
 
 use App\Enums\PlanKey;
 use App\Enums\PortalApp;
+use App\Models\AppInstall;
 use App\Models\BrandingImage;
 use App\Models\School;
 use App\Models\Setting;
 use App\Support\OfflineRoutes;
 use App\Support\OfflineScope;
 use App\Support\PortalPwa;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Vite;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
@@ -100,6 +103,34 @@ class PwaController extends Controller
             ->json((new PortalPwa($school, $app))->manifest(), 200, [], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)
             ->header('Content-Type', 'application/manifest+json')
             ->header('Cache-Control', 'public, max-age=300');
+    }
+
+    /**
+     * The installed app saying it is installed, on this kind of device.
+     *
+     * Sent by resources/js/pwa.js when a portal runs as an installed app, so
+     * that the same account's Install button in a browser on that device can
+     * say "already installed" instead of offering it again. Only ever about
+     * the account signed in to THIS portal of THIS school.
+     */
+    public function installed(Request $request, School $school, string $portal): JsonResponse
+    {
+        $app = PortalApp::tryFrom($portal);
+        abort_if($app === null || $app->guard() === null, 404);
+
+        $owner = Auth::guard($app->guard())->user();
+        abort_if($owner === null || (int) $owner->school_id !== (int) $school->id, 403);
+
+        $device = $request->validate([
+            'device' => ['required', 'string', 'max:100', 'regex:/^[a-z0-9:._@x|-]+$/i'],
+        ])['device'];
+
+        AppInstall::query()->updateOrCreate(
+            ['owner_type' => $owner->getMorphClass(), 'owner_id' => $owner->getKey(), 'portal' => $app->value, 'device' => $device],
+            ['school_id' => $school->id, 'last_seen_at' => now()],
+        );
+
+        return response()->json(['ok' => true]);
     }
 
     /**

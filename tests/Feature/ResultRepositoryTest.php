@@ -318,7 +318,8 @@ test('the stored card is laid out at its own width and scaled to fit, so it does
         ->get(route('result-repository.index', ['class' => 'JSS 1', 'session' => '2025/2026', 'term' => 'first']))
         ->assertOk()
         ->assertSee('x-ref="sheet"', false)
-        ->assertSee('style="width: 768px;"', false)
+        // Out of the flow, at its own width, as the Results preview does.
+        ->assertSee('class="absolute left-0 top-0" style="width: 768px; transform-origin: top left;"', false)
         ->assertSee("transform: 'scale(' + scale + ')'", false);
 });
 

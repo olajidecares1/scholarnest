@@ -366,6 +366,8 @@
                 </a>
                 @endif
 
+                <x-install-app-button compact />
+
                 <div class="flex items-center gap-2.5 rounded-[8px] border border-gray-200 bg-gray-50 px-2 py-1.5 dark:border-gray-700 dark:bg-gray-900">
                     {{-- Messages and conduct reports from the school's own
                          website. Its own icon rather than a badge on the

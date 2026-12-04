@@ -373,6 +373,324 @@ function explainInstall(settings, body, { delay = 2500, hint = false, unlessInst
     }, delay)
 }
 
+// ---------------------------------------------------------------------------
+// Knowing the app is already on this device
+// ---------------------------------------------------------------------------
+
+/** Remembered in this browser once the app is installed from it. */
+const installedKey = (settings) => settings.dismissKey.replace('pwa-dismissed:', 'pwa-installed:')
+
+const forget = (key) => {
+    try {
+        window.localStorage.removeItem(key)
+    } catch (e) {
+        // As remember().
+    }
+}
+
+/**
+ * A coarse description of this device: platform, OS version on an iPhone or
+ * iPad, and the screen. The same in the browser and in the installed app on
+ * one phone, which is the point, and the same for two identical phones on the
+ * same version, which is why the "already installed" message still says how
+ * to install if it is not actually there. Not an identifier.
+ */
+function deviceKey() {
+    const ua = window.navigator.userAgent
+    const screen = window.screen || {}
+    const short = Math.min(screen.width || 0, screen.height || 0)
+    const long = Math.max(screen.width || 0, screen.height || 0)
+    // Desktop zoom changes the pixel ratio, so it only describes a phone.
+    const ratio = isIos() || isAndroid() ? `@${Math.round((window.devicePixelRatio || 1) * 100) / 100}` : ''
+
+    let platform = 'other'
+
+    if (isIos()) {
+        const version = ua.match(/OS (\d+)[_.](\d+)/)
+        const kind = /ipad/i.test(ua) || window.navigator.platform === 'MacIntel' ? 'ipad' : 'iphone'
+        platform = `${kind}:${version ? `${version[1]}.${version[2]}` : '0'}`
+    } else if (isAndroid()) {
+        platform = 'android'
+    } else if (/windows/i.test(ua)) {
+        platform = 'windows'
+    } else if (/cros/i.test(ua)) {
+        platform = 'chromeos'
+    } else if (/macintosh|mac os x/i.test(ua)) {
+        platform = 'mac'
+    } else if (/linux/i.test(ua)) {
+        platform = 'linux'
+    }
+
+    return `${platform}|${short}x${long}${ratio}`
+}
+
+/**
+ * The installed app telling the server it is installed, here, for this
+ * account. Needed because on an iPhone the installed app and Safari share
+ * nothing on the phone, so this is the only way Safari can know. Once a day
+ * is plenty: it is only kept fresh so a removed app stops being claimed.
+ */
+function reportInstalled(settings) {
+    // Chrome and Edge share storage between the browser and its installed
+    // apps, so this alone is enough there.
+    remember(installedKey(settings))
+
+    if (!settings.installedUrl) {
+        return
+    }
+
+    const sentKey = `${installedKey(settings)}:reported`
+    const today = new Date().toISOString().slice(0, 10)
+
+    try {
+        if (window.localStorage.getItem(sentKey) === today) {
+            return
+        }
+    } catch (e) {
+        // Sent again, which is harmless.
+    }
+
+    const token = document.querySelector('meta[name="csrf-token"]')?.content
+
+    window
+        .fetch(settings.installedUrl, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                ...(token ? { 'X-CSRF-TOKEN': token } : {}),
+            },
+            body: JSON.stringify({ device: deviceKey() }),
+        })
+        .then((response) => {
+            if (response.ok) {
+                try {
+                    window.localStorage.setItem(sentKey, today)
+                } catch (e) {
+                    // Nothing to do.
+                }
+            }
+        })
+        .catch(() => {
+            // Offline, most likely. Tried again next time the app opens.
+        })
+}
+
+/** Where to find the app once it is installed, in this device's words. */
+function whereToFind() {
+    if (isIos()) {
+        return 'Open it from your Home Screen.'
+    }
+
+    if (isAndroid()) {
+        return 'Open it from your apps (swipe up from the home screen).'
+    }
+
+    if (isDesktopSafari()) {
+        return 'Open it from your Dock or Applications folder.'
+    }
+
+    return 'Open it from your Start menu, Dock or apps list, or the "Open in app" icon in the address bar.'
+}
+
+/**
+ * How to install on a browser that cannot be asked to: what the Install
+ * button says when there is no install box to bring up.
+ *
+ * @returns {{ body: string, actionLabel?: string, actionHref?: string }}
+ */
+function installInstructions(settings) {
+    const ua = window.navigator.userAgent
+
+    if (isIos()) {
+        if (isInAppBrowser()) {
+            return { body: `Open this page in Safari first (tap ••• or the compass icon, then "Open in Safari"). Then tap Share, "Add to Home Screen", and keep "Open as Web App" on.` }
+        }
+
+        return {
+            body: isSafari()
+                ? `Tap Share (on newer iPhones it's under •••), then "Add to Home Screen", keep "Open as Web App" on, and tap Add. The icon goes on your Home Screen.`
+                : `Tap the Share icon in the address bar (or ••• then Share), then "Add to Home Screen", keep "Open as Web App" on, and tap Add. The icon goes on your Home Screen.`,
+        }
+    }
+
+    if (isAndroid() && !canInstallRealAndroidApp()) {
+        return {
+            body: isInAppBrowser()
+                ? `This app's browser can't install the ${settings.portalLabel}. Open it in Chrome, then tap Install, and it will appear with your other apps.`
+                : `This browser only adds a shortcut. Open in Chrome and tap Install to get the ${settings.portalLabel} as an app.`,
+            actionLabel: 'Open in Chrome',
+            actionHref: chromeIntentUrl(),
+        }
+    }
+
+    if (isAndroid()) {
+        return {
+            body: /SamsungBrowser/i.test(ua)
+                ? `Tap the menu (≡), then "Add page to", then "Home screen". If it's already installed, open it from your apps.`
+                : `Tap ⋮ (top right), then "Install app". If it's already installed, open it from your apps. If you opened this from another app, tap ⋮ then "Open in Chrome" first.`,
+        }
+    }
+
+    if (isDesktopSafari()) {
+        return { body: `Choose File, then "Add to Dock". If it's already in your Dock, open it from there.` }
+    }
+
+    if (/Firefox/i.test(ua)) {
+        return { body: `Firefox can't install apps. Open this page in Chrome or Edge and click Install app.` }
+    }
+
+    return {
+        body: `Click the install icon at the right of the address bar, or open the browser menu (⋮ or …) and choose "Install". If it's already installed, open it from your apps.`,
+    }
+}
+
+/** A short message from the Install button, in the install banner's style. */
+function notice({ title, body, actionLabel = null, actionHref = null, seconds = 0 }) {
+    document.querySelector('.pwa-install-banner')?.remove()
+
+    const banner = buildBanner({
+        title,
+        body,
+        actionLabel,
+        actionHref,
+        onAction: null,
+        onDismiss: () => {},
+        dismissLabel: 'OK',
+    })
+
+    banner.setAttribute('role', 'status')
+    banner.classList.add('pwa-install-banner--top')
+
+    if (seconds) {
+        window.setTimeout(() => banner.remove(), seconds * 1000)
+    }
+
+    return banner
+}
+
+/**
+ * The Install button in a signed-in portal's top bar.
+ *
+ * Never shown inside the installed app. In a browser it reads "Install", or
+ * "Installed" once the app is known to be on this device: installed from this
+ * browser, reported by the installed app itself (the only way on an iPhone),
+ * or reported by Android. Pressed when installed, it says so instead of
+ * offering the install again; otherwise it brings up the browser's own
+ * install box where there is one, and the steps where there is not.
+ */
+function initInstallButton(settings, button) {
+    if (isStandalone()) {
+        button.remove()
+
+        return
+    }
+
+    const label = button.querySelector('[data-pwa-install-label]')
+    const icon = button.querySelector('[data-pwa-install-icon]')
+
+    let installed =
+        wasDismissed(installedKey(settings)) || (settings.installedDevices || []).includes(deviceKey())
+
+    const realAppHere = () => !isAndroid() || canInstallRealAndroidApp()
+    const prompt = () => (realAppHere() ? window.AkademicNestPwaPrompt : null)
+
+    const render = () => {
+        button.dataset.state = installed ? 'installed' : 'install'
+        label.textContent = installed ? 'Installed' : 'Install'
+        button.title = installed ? 'Installed on this device' : 'Install the app'
+        icon.className = `fa-solid ${installed ? 'fa-circle-check' : 'fa-download'} text-[13px]`
+        button.setAttribute(
+            'aria-label',
+            installed ? `${settings.name} is installed on this device` : `Install the ${settings.portalLabel} app`,
+        )
+        button.hidden = false
+    }
+
+    render()
+
+    // The browser offering to install is the browser saying it is NOT
+    // installed from here, whatever was remembered (it may have been removed).
+    const installable = () => {
+        if (prompt()) {
+            installed = false
+            forget(installedKey(settings))
+            render()
+        }
+    }
+
+    installable()
+    window.addEventListener('akademicnest:installable', installable)
+    window.addEventListener('beforeinstallprompt', (event) => {
+        event.preventDefault()
+        window.AkademicNestPwaPrompt = event
+        installable()
+    })
+
+    // Android can also say outright that the app is installed.
+    isInstalledAsApp().then((yes) => {
+        if (yes && !prompt()) {
+            installed = true
+            render()
+        }
+    })
+
+    window.addEventListener('appinstalled', () => {
+        window.AkademicNestPwaPrompt = null
+
+        // A browser that only makes shortcuts fires this for its own menu's
+        // "install" too; what they got is not an app, so it is not called one.
+        if (!realAppHere()) {
+            notice({ title: 'That added a shortcut, not an app', ...installInstructions(settings) })
+
+            return
+        }
+
+        installed = true
+        remember(installedKey(settings))
+        render()
+        notice({ title: `The ${settings.portalLabel} app is installed`, body: whereToFind(), seconds: 12 })
+    })
+
+    button.addEventListener('click', async () => {
+        if (installed) {
+            notice({
+                title: 'Already installed',
+                body: `The ${settings.portalLabel} app is already installed on this device. ${whereToFind()}${
+                    isIos() ? ` Not there? Tap Share, then "Add to Home Screen".` : ''
+                }`,
+            })
+
+            return
+        }
+
+        const event = prompt()
+
+        if (event) {
+            document.querySelector('.pwa-install-banner')?.remove()
+            event.prompt()
+            // A prompt can be used once; the browser fires a fresh one if
+            // they say no and it may be offered again.
+            window.AkademicNestPwaPrompt = null
+            await event.userChoice.catch(() => null)
+
+            return
+        }
+
+        if (await isInstalledAsApp()) {
+            installed = true
+            render()
+            notice({ title: 'Already installed', body: `The ${settings.portalLabel} app is already installed on this device. ${whereToFind()}` })
+
+            return
+        }
+
+        notice({ title: `Install the ${settings.portalLabel} app`, ...installInstructions(settings) })
+    })
+}
+
 export default function initPortalInstall() {
     const settings = config()
 
@@ -381,6 +699,23 @@ export default function initPortalInstall() {
     }
 
     registerServiceWorker(settings.serviceWorker)
+
+    // Running as the installed app: say so, for the Install button in this
+    // device's browser to find. See reportInstalled().
+    if (isStandalone()) {
+        reportInstalled(settings)
+    }
+
+    // Signed in: the Install button in the top bar does the asking, at the
+    // person's pace, instead of a banner appearing on its own. The banners
+    // below remain for the sign-in pages, which have no top bar.
+    const button = document.querySelector('[data-pwa-install]')
+
+    if (button) {
+        initInstallButton(settings, button)
+
+        return
+    }
 
     // Already installed: there is nothing to offer, and offering anyway is how
     // an app ends up nagging the people who did what it asked.

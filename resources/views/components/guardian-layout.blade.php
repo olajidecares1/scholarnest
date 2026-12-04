@@ -76,6 +76,8 @@
                     @endif
                 </div>
 
+                <x-install-app-button />
+
                 {{-- Messages sit beside the bell, as they would on a phone.
                      The bell keeps its dropdown; this is the envelope. --}}
                 <x-portal-top-actions

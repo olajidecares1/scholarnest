@@ -9,6 +9,7 @@ use App\Models\Staff;
 use App\Models\User;
 use App\Services\GoldSignature;
 use App\Support\IdCardSample;
+use App\Support\PdfImage;
 use App\Support\PrincipalSignature;
 use App\Support\ReportCardSample;
 use Illuminate\Http\UploadedFile;
@@ -230,7 +231,7 @@ describe('where it prints', function () {
 
         // In print, the gold signature laid on white (App\Support\PdfImage::flat).
         expect(view('school-admin.results.pdf.report-card', $data)->render())
-            ->toContain(basename(\App\Support\PdfImage::flat(\App\Support\PrincipalSignature::for($this->school)->absolutePath(), 900)));
+            ->toContain(basename(PdfImage::flat(PrincipalSignature::for($this->school)->absolutePath(), 900)));
     });
 
     test('the ID card prints it, on screen and in print alike', function () {

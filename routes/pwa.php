@@ -53,4 +53,10 @@ Route::get('/pwa/icon-{size}.png', [PwaController::class, 'icon'])
 // so the school is named by an opaque identifier rather than a readable slug.
 Route::prefix('p/{school:portal_key}/pwa')->name('pwa.')->group(function () {
     Route::get('/{portal}/manifest.webmanifest', [PwaController::class, 'manifest'])->name('manifest');
+
+    // The installed app reporting that it is installed, see
+    // PwaController::installed(). Signed in only; at most once a day per app.
+    Route::post('/{portal}/installed', [PwaController::class, 'installed'])
+        ->middleware('throttle:20,1')
+        ->name('installed');
 });

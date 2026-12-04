@@ -88,6 +88,12 @@
 
                         this.scale = Math.min(1, frame.clientWidth / 768);
                         this.sheetHeight = sheet.scrollHeight;
+
+                        // Again once the fonts are in, which can change the
+                        // card's height.
+                        document.fonts?.ready.then(() => {
+                            this.sheetHeight = sheet.scrollHeight;
+                        });
                     },
 
                     async view(url) {
@@ -232,10 +238,16 @@
                         <div class="max-h-[75vh] overflow-y-auto p-3 sm:p-5">
                             <small x-show="loading" class="block py-10 text-center text-sm text-gray-500">Loading…</small>
                             <p x-show="error" x-cloak class="py-10 text-center text-sm text-red-600" x-text="error"></p>
-                            {{-- The frame takes the scaled card's height, so the
-                                 box scrolls to its foot and no further. --}}
-                            <div x-show="!loading && !error" x-ref="frame" class="w-full overflow-hidden" :style="{ height: sheetHeight ? Math.ceil(sheetHeight * scale) + 'px' : null }">
-                                <div x-ref="sheet" x-html="html" class="origin-top-left" style="width: 768px;" :style="{ transform: 'scale(' + scale + ')' }"></div>
+                            {{-- As the Results page's preview (x-result-preview-modal),
+                                 which shows correctly on every phone: the card sits
+                                 out of the flow (absolute) at its own 768px width,
+                                 scaled, inside a box sized to the scaled card. In the
+                                 flow, its 768px could stretch the dialog past the
+                                 screen in Safari and squeeze the card's columns. --}}
+                            <div x-show="!loading && !error" x-ref="frame" class="w-full">
+                                <div class="relative mx-auto overflow-hidden" :style="{ width: Math.floor(768 * scale) + 'px', height: Math.ceil(sheetHeight * scale) + 'px' }">
+                                    <div x-ref="sheet" x-html="html" class="absolute left-0 top-0" style="width: 768px; transform-origin: top left;" :style="{ transform: 'scale(' + scale + ')' }"></div>
+                                </div>
                             </div>
                         </div>
                     </div>

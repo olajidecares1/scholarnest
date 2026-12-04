@@ -2282,6 +2282,18 @@ textarea:focus:not(.border-0) {
     }
 }
 
+/* A reply to the Install button in the top bar: shown just under that bar,
+   where the person is looking, and clear of the bottom navigation. */
+.pwa-install-banner--top {
+    top: calc(72px + env(safe-area-inset-top, 0px));
+    bottom: auto;
+    z-index: 70;
+}
+
+@media (min-width: 640px) {
+    .pwa-install-banner--top { top: calc(72px + env(safe-area-inset-top, 0px)); bottom: auto; }
+}
+
 @keyframes pwa-install-rise {
     from { opacity: 0; transform: translateY(10px); }
     to { opacity: 1; transform: translateY(0); }
