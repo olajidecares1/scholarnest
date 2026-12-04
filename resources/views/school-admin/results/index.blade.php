@@ -210,7 +210,11 @@
                 />
 
                 <div class="overflow-x-auto">
-                    <table class="stack-cards w-full min-w-[1020px] text-left text-sm">
+                    {{-- The class, session and term are the filters above, the same on
+                         every row, so they are not columns: the room goes to the
+                         comment, and the rest fits a laptop screen without
+                         scrolling sideways, as on a class teacher's page. --}}
+                    <table class="stack-cards w-full min-w-[900px] text-left text-sm">
                         <thead class="bg-gray-50 text-xs uppercase tracking-wide text-gray-500 dark:bg-gray-900/40 dark:text-gray-400">
                             <tr>
                                 <th class="w-10 py-3 pl-4 pr-0">
@@ -218,10 +222,6 @@
                                 </th>
                                 <th class="w-12 px-4 py-3 font-semibold">S/N</th>
                                 <th class="px-4 py-3 font-semibold">Student &amp; Comment</th>
-                                <th class="px-4 py-3 font-semibold">Admission No.</th>
-                                <th class="px-4 py-3 font-semibold">Class</th>
-                                <th class="px-4 py-3 font-semibold">Session</th>
-                                <th class="px-4 py-3 font-semibold">Term</th>
                                 <th class="px-4 py-3 font-semibold">Avg. Score</th>
                                 <th class="px-4 py-3 font-semibold">Percentage</th>
                                 <th class="px-4 py-3 font-semibold">Status</th>
@@ -244,7 +244,7 @@
                                         <input type="checkbox" value="{{ $student->uuid }}" x-model="picked" aria-label="Select {{ $student->fullName() }}">
                                     </td>
                                     <td class="w-12 px-4 py-3 tabular-nums text-gray-500 dark:text-gray-400">{{ $loop->iteration }}</td>
-                                    <td class="px-4 py-3">
+                                    <td class="w-[46%] min-w-[340px] px-4 py-3">
                                         <div class="flex items-center gap-2.5">
                                             @if ($student->photoUrl())
                                                 <img data-fallback="{{ $student->initials() }}" src="{{ $student->photoUrl() }}" class="h-9 w-9 shrink-0 rounded-full object-cover">
@@ -253,7 +253,10 @@
                                                     {{ Str::of($student->first_name)->substr(0, 1)->upper() }}{{ Str::of($student->last_name)->substr(0, 1)->upper() }}
                                                 </span>
                                             @endif
-                                            <a href="{{ route('results.student', ['admission_number' => $student->admission_number]) }}" class="truncate font-semibold text-gray-900 hover:text-primary-600 hover:underline dark:text-white" data-tooltip="All results for this student">{{ $student->fullName() }}</a>
+                                            <div class="min-w-0">
+                                                <a href="{{ route('results.student', ['admission_number' => $student->admission_number]) }}" class="block truncate font-semibold text-gray-900 hover:text-primary-600 hover:underline dark:text-white" data-tooltip="All results for this student">{{ $student->fullName() }}</a>
+                                                <small class="block truncate text-xs text-gray-500 dark:text-gray-400">{{ $student->admission_number }}</small>
+                                            </div>
                                         </div>
 
                                         {{-- The Class Teacher's comment and the behaviour and skills
@@ -262,10 +265,6 @@
                                         <x-results.teacher-comment-box :student="$student" :url="$remarksUrl" :initial="$remarks->get($student->id)" :published="$publishedResults->has($student->id)" />
                                         <x-results.ratings-box :student="$student" :url="route('results.ratings', [$examination, $student])" :initial="$ratings->get($student->id) ?? []" />
                                     </td>
-                                    <td class="whitespace-nowrap px-4 py-3 text-gray-600 dark:text-gray-300">{{ $student->admission_number }}</td>
-                                    <td class="whitespace-nowrap px-4 py-3 text-gray-600 dark:text-gray-300">{{ $selectedClass }}</td>
-                                    <td class="whitespace-nowrap px-4 py-3 text-gray-600 dark:text-gray-300">{{ $selectedSession }}</td>
-                                    <td class="whitespace-nowrap px-4 py-3 text-gray-600 dark:text-gray-300">{{ $selectedTerm->label() }}</td>
                                     <td class="whitespace-nowrap px-4 py-3 text-gray-600 dark:text-gray-300">{{ $row['averageScore'] ?? 'N/A' }}</td>
                                     <td class="whitespace-nowrap px-4 py-3 text-gray-600 dark:text-gray-300">{{ $row['average'] !== null ? $row['average'].'%' : 'N/A' }}</td>
                                     <td class="whitespace-nowrap px-4 py-3">
@@ -336,7 +335,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="12" class="px-4 py-10 text-center text-sm text-gray-500 dark:text-gray-400">No active students in {{ $selectedClass }} yet.</td>
+                                    <td colspan="9" class="px-4 py-10 text-center text-sm text-gray-500 dark:text-gray-400">No active students in {{ $selectedClass }} yet.</td>
                                 </tr>
                             @endforelse
                         </tbody>
