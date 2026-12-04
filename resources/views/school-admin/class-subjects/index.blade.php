@@ -61,16 +61,47 @@
                     <h2 class="text-sm font-bold text-gray-900 dark:text-white">Subjects offered by {{ $selectedClass }}</h2>
                     <small class="field-hint mt-1">Check every other subject this class runs. Unchecked subjects won't appear when assigning teachers or creating exams for this class.</small>
 
-                    @if ($defaultSubjects->isNotEmpty())
-                        <div class="mt-4 rounded-[8px] border border-blue-200 bg-blue-50/60 p-4 dark:border-blue-900/50 dark:bg-blue-900/10">
+                    @php
+                        // The CBT subjects (a school that runs CBT in every
+                        // subject) in a box of their own, under the class's
+                        // subjects. On the score sheet each still follows its
+                        // subject.
+                        [$cbtDefaults, $plainDefaults] = $defaultSubjects->partition(fn ($subject) => \App\Services\DefaultClassSubjects::isCbtName($subject->name));
+                        $groupLabel = $defaultGroupLabel ? \Illuminate\Support\Str::before($defaultGroupLabel, ' (with CBT)') : null;
+                    @endphp
+
+                    @if ($plainDefaults->isNotEmpty())
+                        <div class="mt-4 rounded-[8px] border border-blue-200 bg-blue-50/60 p-4 dark:border-blue-900/50 dark:bg-blue-900/10" data-default-subjects>
                             <div>
-                                <p class="text-[11px] font-bold uppercase tracking-wide text-blue-700 dark:text-blue-400">Default subjects{{ $defaultGroupLabel ? ' for '.$defaultGroupLabel : '' }}</p>
-                                <small class="block text-xs text-gray-600 dark:text-gray-300">These {{ $defaultSubjects->count() }} subjects are set up for this class automatically, in result-sheet order, and can't be removed. They appear on teachers' score sheets without any setup. A subject a student has no score in is left off their report card.</small>
+                                <p class="text-[11px] font-bold uppercase tracking-wide text-blue-700 dark:text-blue-400">Default subjects{{ $groupLabel ? ' for '.$groupLabel : '' }}</p>
+                                <small class="block text-xs text-gray-600 dark:text-gray-300">These {{ $plainDefaults->count() }} subjects are set up for this class automatically, in result-sheet order, and can't be removed. They appear on teachers' score sheets without any setup. A subject a student has no score in is left off their report card.</small>
                             </div>
                             <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                                @foreach ($defaultSubjects as $subject)
+                                @foreach ($plainDefaults->values() as $subject)
                                     <label class="flex items-center gap-2 rounded-[8px] border border-gray-200 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-800" title="Default subject, can't be removed">
                                         <input type="checkbox" checked disabled class="text-blue-600" aria-label="{{ $subject->name }} (default, can't be removed)">
+                                        <span class="w-6 shrink-0 text-right font-mono text-xs text-gray-400">{{ $loop->iteration }}.</span>
+                                        <span class="flex-1 text-gray-700 dark:text-gray-200">{{ $subject->name }}</span>
+                                        <i class="fa-solid fa-lock text-xs text-gray-400" aria-hidden="true"></i>
+                                    </label>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
+
+                    @if ($cbtDefaults->isNotEmpty())
+                        <div class="mt-4 rounded-[8px] border border-violet-200 bg-violet-50/60 p-4 dark:border-violet-900/50 dark:bg-violet-900/10" data-cbt-defaults>
+                            <div>
+                                <p class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-violet-700 dark:text-violet-300">
+                                    <i class="fa-solid fa-laptop-code" aria-hidden="true"></i>
+                                    CBT subjects{{ $groupLabel ? ' for '.$groupLabel : '' }}
+                                </p>
+                                <small class="block text-xs text-gray-600 dark:text-gray-300">These {{ $cbtDefaults->count() }} CBT subjects are on because CBT subjects are switched on for your school (above). On the score sheet and report card each comes straight after its subject. A CBT subject a student has no score in is left off their report card.</small>
+                            </div>
+                            <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                                @foreach ($cbtDefaults->values() as $subject)
+                                    <label class="flex items-center gap-2 rounded-[8px] border border-gray-200 bg-white px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-800" title="CBT subject, on while CBT subjects are switched on">
+                                        <input type="checkbox" checked disabled class="text-violet-600" aria-label="{{ $subject->name }} (CBT subject, can't be removed here)">
                                         <span class="w-6 shrink-0 text-right font-mono text-xs text-gray-400">{{ $loop->iteration }}.</span>
                                         <span class="flex-1 text-gray-700 dark:text-gray-200">{{ $subject->name }}</span>
                                         <i class="fa-solid fa-lock text-xs text-gray-400" aria-hidden="true"></i>

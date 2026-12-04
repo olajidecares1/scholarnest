@@ -143,3 +143,25 @@ test('only a School Admin can switch CBT subjects, and only a yes or no is accep
 
     expect($this->school->fresh()->cbt_subjects)->toBeFalse();
 });
+
+test('on the Class Subjects page the CBT subjects have a box of their own, under the class\'s subjects', function () {
+    cbtSwitch($this, true);
+
+    $html = $this->actingAs($this->admin)->get(route('class-subjects.index', ['class' => 'JSS 1']))->assertOk()->getContent();
+
+    $subjectsBox = substr($html, strpos($html, 'data-default-subjects'), strpos($html, 'data-cbt-defaults') - strpos($html, 'data-default-subjects'));
+    $cbtBox = substr($html, strpos($html, 'data-cbt-defaults'), 6000);
+
+    expect(strpos($html, 'data-default-subjects'))->toBeLessThan(strpos($html, 'data-cbt-defaults'))
+        ->and($subjectsBox)->toContain('Mathematics')->not->toContain('Mathematics CBT')
+        ->and($subjectsBox)->toContain('These '.count(DefaultClassSubjects::namesForGroup('jss_1')).' subjects')
+        ->and($cbtBox)->toContain('Mathematics CBT', 'English Language CBT')
+        ->and($cbtBox)->toContain('CBT subjects for JSS 1');
+});
+
+test('with CBT subjects off there is no CBT box', function () {
+    $this->actingAs($this->admin)->get(route('class-subjects.index', ['class' => 'JSS 1']))
+        ->assertOk()
+        ->assertSee('data-default-subjects', false)
+        ->assertDontSee('data-cbt-defaults', false);
+});
