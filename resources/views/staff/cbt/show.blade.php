@@ -108,6 +108,19 @@
                         @if ($test->status === \App\Enums\CbtTestStatus::Draft || $test->status === \App\Enums\CbtTestStatus::Locked)
                             <small class="block mt-1 text-xs font-semibold text-gray-400 dark:text-gray-500">Not visible to students while {{ strtolower($test->status->label()) }}.</small>
                         @endif
+
+                        {{-- Where the marks land. See App\Services\CbtScoreToScoreSheet. --}}
+                        @if ($scoreSheetSubject)
+                            <p class="mt-2 flex items-start gap-1.5 text-xs font-semibold text-green-700 dark:text-green-400" data-cbt-destination>
+                                <i class="fa-solid fa-file-lines mt-0.5" aria-hidden="true"></i>
+                                <span>Each student's score goes straight to {{ $scoreSheetSubject }} on {{ $test->class_name }}'s report card this term, as the exam mark out of 60.</span>
+                            </p>
+                        @else
+                            <p class="mt-2 flex items-start gap-1.5 text-xs font-semibold text-amber-700 dark:text-amber-400" data-cbt-destination>
+                                <i class="fa-solid fa-triangle-exclamation mt-0.5" aria-hidden="true"></i>
+                                <span>Scores won't reach the report card: {{ $test->class_name }} has no "{{ \App\Services\DefaultClassSubjects::isCbtName($test->subject) ? $test->subject : $test->subject.' CBT' }}" subject. Ask the School Admin to switch on CBT subjects under Class Subjects, and check the subject and class are spelt as on the score sheet.</span>
+                            </p>
+                        @endif
                     </div>
 
                     <div class="icon-btn-group shrink-0">
@@ -255,9 +268,12 @@
                     if (this.correctIndex >= this.options.length) this.correctIndex = this.options.length - 1;
                 },
             }">
-                <div class="flex items-center justify-between">
-                    <h3 class="text-sm font-bold text-gray-900 dark:text-white">Questions</h3>
-                    <button type="button" @click="openAdd()" class="btn flex items-center gap-2 rounded-[8px] bg-primary-600 px-4 py-2 text-sm font-semibold text-white transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-primary-700 hover:shadow-md">
+                <div class="flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <h3 class="text-sm font-bold text-gray-900 dark:text-white">Questions</h3>
+                        <small class="field-hint">Tap an option to mark it as the right answer. Students are marked against it automatically.</small>
+                    </div>
+                    <button type="button" @click="openAdd()" class="btn flex shrink-0 items-center gap-2 whitespace-nowrap rounded-[8px] bg-primary-600 px-4 py-2 text-sm font-semibold text-white transition-all duration-300 ease-out hover:-translate-y-0.5 hover:bg-primary-700 hover:shadow-md">
                         <i class="fa-solid fa-plus text-[14px] leading-none" aria-hidden="true"></i>
                         Add Question
                     </button>
@@ -266,12 +282,45 @@
                 <div class="mt-4 space-y-4">
                     @forelse ($test->questions as $question)
                         @php $correctLabel = $question->correctOption()?->label; @endphp
-                        <div class="rounded-[10px] border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+                        {{-- One tap on an option marks it the right answer,
+                             saved there and then (QuestionController::answer). --}}
+                        <div
+                            class="rounded-[10px] border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800"
+                            x-data="{
+                                correct: @js($correctLabel),
+                                review: @js((bool) $question->needs_review),
+                                saving: null,
+                                note: '',
+                                async mark(id, label) {
+                                    if (this.saving || this.correct === label) return;
+                                    this.saving = label;
+                                    this.note = '';
+                                    try {
+                                        const response = await fetch(@js(route('staff.cbt.tests.questions.answer', [$school, $test, $question])), {
+                                            method: 'PUT',
+                                            headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content },
+                                            body: JSON.stringify({ option: id }),
+                                        });
+                                        if (! response.ok) throw new Error();
+                                        const data = await response.json();
+                                        this.correct = data.correct;
+                                        this.review = false;
+                                        this.note = data.remarked > 0
+                                            ? `Saved. ${data.remarked} student${data.remarked === 1 ? '' : 's'} who already took the test ${data.remarked === 1 ? 'was' : 'were'} marked again.`
+                                            : 'Saved.';
+                                    } catch (e) {
+                                        this.note = 'Could not save. Check your connection and tap again.';
+                                    } finally {
+                                        this.saving = null;
+                                    }
+                                },
+                            }"
+                        >
                             <div class="flex items-start justify-between gap-3">
                                 <p class="text-sm font-semibold text-gray-900 dark:text-white">
                                     {{ $loop->iteration }}. {{ $question->question_text }}
                                     @if ($question->needs_review)
-                                        <span class="ml-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold uppercase text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">Needs Review</span>
+                                        <span x-show="review" class="ml-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold uppercase text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">Needs Review</span>
                                     @endif
                                 </p>
                                 <div class="icon-btn-group shrink-0">
@@ -297,24 +346,40 @@
                             </div>
 
                             @if ($question->review_notes)
-                                <p class="mt-2 text-xs text-amber-600 dark:text-amber-400">{{ $question->review_notes }}</p>
+                                <p x-show="review" class="mt-2 text-xs text-amber-600 dark:text-amber-400">{{ $question->review_notes }}</p>
                             @endif
 
                             @if ($question->imageUrl())
                                 <img src="{{ $question->imageUrl() }}" class="mt-3 max-h-56 rounded-[8px] border border-gray-200 object-contain dark:border-gray-700">
                             @endif
 
-                            <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Right answer for question {{ $loop->iteration }}">
                                 @foreach ($question->options as $option)
-                                    <div class="flex items-center gap-2 rounded-[8px] border px-3 py-2 text-sm {{ $option->is_correct ? 'border-green-300 bg-green-50 text-green-800 dark:border-green-800 dark:bg-green-900/20 dark:text-green-400' : 'border-gray-200 text-gray-600 dark:border-gray-700 dark:text-gray-300' }}">
+                                    <button
+                                        type="button"
+                                        role="radio"
+                                        data-mark-answer
+                                        x-on:click="mark({{ $option->id }}, @js($option->label))"
+                                        :aria-checked="correct === @js($option->label) ? 'true' : 'false'"
+                                        :disabled="saving !== null"
+                                        class="flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-colors duration-100"
+                                        :class="correct === @js($option->label)
+                                            ? 'border-green-300 bg-green-50 text-green-800 dark:border-green-800 dark:bg-green-900/20 dark:text-green-400'
+                                            : 'border-gray-200 text-gray-600 hover:border-green-300 hover:bg-green-50/50 dark:border-gray-700 dark:text-gray-300 dark:hover:border-green-800 dark:hover:bg-green-900/10'"
+                                    >
                                         <span class="font-bold">{{ $option->label }}</span>
-                                        <span>{{ $option->option_text }}</span>
-                                        @if ($option->is_correct)
-                                            <i class="fa-solid fa-check ml-auto shrink-0 text-[14px] leading-none" aria-hidden="true"></i>
-                                        @endif
-                                    </div>
+                                        <span class="min-w-0 flex-1">{{ $option->option_text }}</span>
+                                        <i x-show="saving === @js($option->label)" class="fa-solid fa-spinner fa-spin ml-auto shrink-0 text-[13px]" aria-hidden="true"></i>
+                                        <i x-show="saving !== @js($option->label) && correct === @js($option->label)" class="fa-solid fa-check ml-auto shrink-0 text-[14px] leading-none" aria-hidden="true"></i>
+                                    </button>
                                 @endforeach
                             </div>
+
+                            <p class="mt-2 text-xs" :class="note.startsWith('Could not') ? 'text-red-600 dark:text-red-400' : 'text-gray-500 dark:text-gray-400'">
+                                <span x-show="note" x-text="note"></span>
+                                <span x-show="! note && ! correct" class="font-semibold text-amber-700 dark:text-amber-400">No right answer yet. Tap the right option.</span>
+                                <span x-show="! note && correct">Tap another option to change the right answer.</span>
+                            </p>
                         </div>
                     @empty
                         <div class="rounded-[10px] border border-dashed border-gray-300 p-10 text-center text-sm text-gray-500 dark:border-gray-700 dark:text-gray-400">

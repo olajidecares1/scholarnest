@@ -231,6 +231,7 @@ Route::prefix('p/{school:portal_key}/staff-portal')->name('staff.')->group(funct
                     Route::name('questions.')->prefix('/{test}/questions')->group(function () {
                         Route::post('/', [StaffCbtQuestionController::class, 'store'])->name('store');
                         Route::put('/{question}', [StaffCbtQuestionController::class, 'update'])->name('update');
+                        Route::put('/{question}/answer', [StaffCbtQuestionController::class, 'answer'])->middleware('throttle:120,1')->name('answer');
                         Route::delete('/{question}', [StaffCbtQuestionController::class, 'destroy'])->name('destroy');
                     });
 

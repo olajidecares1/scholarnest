@@ -12,6 +12,12 @@
             <small class="block text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Your Score</small>
             <p class="mt-1 text-4xl font-extrabold {{ $attempt->passed() ? 'text-green-600' : 'text-red-600' }}">{{ $attempt->percentage() }}%</p>
             <small class="block mt-1 text-sm text-gray-500 dark:text-gray-400">{{ $attempt->correctCount() }} of {{ $attempt->total_questions }} correct &middot; {{ $attempt->passed() ? 'Passed' : 'Not passed' }} (pass mark {{ $attempt->test->pass_mark }}%)</small>
+            @if ($reportCardSubject)
+                <p class="mt-3 inline-flex items-center gap-1.5 rounded-full bg-primary-50 px-3 py-1 text-xs font-semibold text-primary-700 dark:bg-primary-900/30 dark:text-primary-300" data-report-card-mark>
+                    <i class="fa-solid fa-file-lines" aria-hidden="true"></i>
+                    On your report card: {{ $reportCardSubject }}, {{ (int) round((float) $attempt->score * 60 / 100) }}/60
+                </p>
+            @endif
         </div>
 
         @foreach ($questions as $index => $question)

@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\CbtTest;
 use App\Models\School;
 use App\Services\CbtExtractionAvailability;
+use App\Services\CbtScoreToScoreSheet;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -53,6 +54,7 @@ class TestController extends Controller
         return view('staff.cbt.show', [
             'extractionWarning' => $availability->warning(),
             'publishBlocker' => $test->publishBlocker(),
+            'scoreSheetSubject' => app(CbtScoreToScoreSheet::class)->destinationName($test),
             'school' => $school,
             'test' => $test,
         ]);

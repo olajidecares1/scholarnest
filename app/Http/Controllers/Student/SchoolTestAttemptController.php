@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\CbtTestAttempt;
 use App\Models\CbtTestQuestionOption;
 use App\Models\School;
+use App\Services\CbtScoreToScoreSheet;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,6 +28,7 @@ class SchoolTestAttemptController extends Controller
             return view('student.tests.result', [
                 'school' => $school,
                 'attempt' => $attempt,
+                'reportCardSubject' => app(CbtScoreToScoreSheet::class)->destinationName($attempt->test),
                 'questions' => $attempt->test->questions()->with('options')->get(),
             ]);
         }
@@ -82,28 +84,12 @@ class SchoolTestAttemptController extends Controller
     }
 
     /**
-     * Mark the attempt and close it.
-     *
-     * Scored by marks rather than by question count, because a paper that says
-     * a question is worth three carries that weight through to the result. Every
-     * question defaults to one mark, so a test whose paper never stated marks
-     * scores exactly as it always did.
+     * Mark the attempt, close it and put the score on the report card. See
+     * CbtTestAttempt::close().
      */
     private function finalize(CbtTestAttempt $attempt, bool $autoSubmitted): void
     {
-        $marksByQuestion = $attempt->test->questions()->pluck('marks', 'id');
-        $totalMarks = (int) $marksByQuestion->sum();
-
-        $earned = $attempt->answers()
-            ->where('is_correct', true)
-            ->pluck('cbt_test_question_id')
-            ->sum(fn ($questionId) => (int) ($marksByQuestion[$questionId] ?? 0));
-
-        $attempt->update([
-            'submitted_at' => now(),
-            'auto_submitted' => $autoSubmitted,
-            'score' => $totalMarks > 0 ? round(($earned / $totalMarks) * 100, 1) : 0,
-        ]);
+        $attempt->close($autoSubmitted);
     }
 
     private function authorizeAttempt(Request $request, CbtTestAttempt $attempt): void

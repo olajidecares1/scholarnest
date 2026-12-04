@@ -24,3 +24,10 @@ Schedule::command('custom-domains:auto-verify')
 Schedule::command('registrations:remind-incomplete')
     ->hourly()
     ->withoutOverlapping();
+
+// A CBT whose time ran out with the page closed is handed in here, and its
+// score put on the report card (CloseExpiredCbtAttemptsCommand). Every
+// minute, so a closed page is no more than a couple of minutes behind.
+Schedule::command('cbt:close-expired')
+    ->everyMinute()
+    ->withoutOverlapping();

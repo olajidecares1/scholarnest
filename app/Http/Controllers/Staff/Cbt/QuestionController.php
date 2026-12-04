@@ -4,15 +4,19 @@ namespace App\Http\Controllers\Staff\Cbt;
 
 use App\Http\Controllers\Controller;
 use App\Models\CbtTest;
+use App\Models\CbtTestAttemptAnswer;
 use App\Models\CbtTestQuestion;
 use App\Models\School;
 use App\Rules\UploadedImage;
+use App\Services\CbtScoreToScoreSheet;
 use App\Services\Uploads\UploadStorage;
 use App\Support\Uploads\ImageProfile;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 
 class QuestionController extends Controller
 {
@@ -63,6 +67,50 @@ class QuestionController extends Controller
         });
 
         return back()->with('status', 'Question updated successfully.');
+    }
+
+    /**
+     * One tap on the review page: this option is the right answer.
+     *
+     * Ticking it is the teacher's review of the question, as saving the edit
+     * form is. A student's answer is marked right or wrong against it, and
+     * students who have already sat the test are marked again, so a teacher
+     * who corrects the answer key afterwards does not leave anyone with the
+     * wrong score.
+     */
+    public function answer(Request $request, School $school, CbtTest $test, CbtTestQuestion $question): JsonResponse
+    {
+        $this->authorizeTest($request, $test);
+        abort_unless($question->cbt_test_id === $test->id, 403);
+
+        $optionId = (int) $request->validate([
+            'option' => ['required', 'integer', Rule::exists('cbt_test_question_options', 'id')->where('cbt_test_question_id', $question->id)],
+        ])['option'];
+
+        $remarked = DB::transaction(function () use ($question, $optionId, $test) {
+            $question->options()->update(['is_correct' => DB::raw('CASE WHEN id = '.$optionId.' THEN 1 ELSE 0 END')]);
+            $question->update(['needs_review' => false, 'review_notes' => null]);
+
+            // Answers already given to this question, marked again.
+            CbtTestAttemptAnswer::query()
+                ->where('cbt_test_question_id', $question->id)
+                ->update(['is_correct' => DB::raw('CASE WHEN cbt_test_question_option_id = '.$optionId.' THEN 1 ELSE 0 END')]);
+
+            $submitted = $test->attempts()->whereNotNull('submitted_at')->whereHas('answers', fn ($query) => $query->where('cbt_test_question_id', $question->id))->get();
+
+            foreach ($submitted as $attempt) {
+                $attempt->update(['score' => $attempt->markedScore()]);
+                app(CbtScoreToScoreSheet::class)->record($attempt);
+            }
+
+            return $submitted->count();
+        });
+
+        return response()->json([
+            'correct' => $question->options()->whereKey($optionId)->value('label'),
+            'remarked' => $remarked,
+            'blocker' => $test->fresh()->publishBlocker(),
+        ]);
     }
 
     public function destroy(Request $request, School $school, CbtTest $test, CbtTestQuestion $question): RedirectResponse

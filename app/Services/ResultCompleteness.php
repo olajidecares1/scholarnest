@@ -57,6 +57,13 @@ class ResultCompleteness
         $incomplete = $subjects->filter(function (ExaminationSubject $subject) {
             $score = $subject->scores->first();
 
+            // A CBT subject's mark comes from the CBT itself, into the
+            // examination column only (CbtScoreToScoreSheet): no test mark
+            // is needed beside it.
+            if ($score !== null && DefaultClassSubjects::isCbtName($subject->name)) {
+                return $score->exam_score === null;
+            }
+
             return $score !== null && ($score->test_score === null || $score->exam_score === null);
         });
 

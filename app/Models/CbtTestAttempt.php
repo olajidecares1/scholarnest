@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\CbtScoreToScoreSheet;
 use App\Support\HasUuidRouteKey;
 use Database\Factories\CbtTestAttemptFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -78,6 +79,44 @@ class CbtTestAttempt extends Model
     public function isExpired(): bool
     {
         return ! $this->isSubmitted() && $this->expires_at !== null && $this->expires_at->isPast();
+    }
+
+    /**
+     * Hand the attempt in: marked (markedScore()), closed, and the score put
+     * on the report card (CbtScoreToScoreSheet). Used by the student's own
+     * submit, the timer running out with the page open, and the scheduled
+     * cbt:close-expired for a page that was closed.
+     */
+    public function close(bool $autoSubmitted): void
+    {
+        $this->update([
+            'submitted_at' => now(),
+            'auto_submitted' => $autoSubmitted,
+            'score' => $this->markedScore(),
+        ]);
+
+        app(CbtScoreToScoreSheet::class)->record($this);
+    }
+
+    /**
+     * The score out of 100, from the marks of the questions answered right.
+     *
+     * Scored by marks rather than by question count, because a paper that
+     * says a question is worth three carries that weight through to the
+     * result. Every question defaults to one mark, so a test whose paper
+     * never stated marks scores exactly as it always did.
+     */
+    public function markedScore(): float
+    {
+        $marksByQuestion = $this->test->questions()->pluck('marks', 'id');
+        $totalMarks = (int) $marksByQuestion->sum();
+
+        $earned = $this->answers()
+            ->where('is_correct', true)
+            ->pluck('cbt_test_question_id')
+            ->sum(fn ($questionId) => (int) ($marksByQuestion[$questionId] ?? 0));
+
+        return $totalMarks > 0 ? round(($earned / $totalMarks) * 100, 1) : 0.0;
     }
 
     public function correctCount(): int
