@@ -945,3 +945,64 @@ test('with nobody to send to, the broadcast page says why next to the button, an
         ->assertDontSee('No parent can be sent to yet.')
         ->assertDontSee('not switched on');
 });
+
+/*
+| The announcement for a WhatsApp broadcast list the school keeps itself, and
+| the parents' numbers as a contact file to make the list with. A broadcast
+| list gives everyone the same words, so the announcement names no child and
+| carries no token.
+*/
+
+test('the broadcast page offers one announcement for a WhatsApp broadcast list, with nothing private in it', function () {
+    app(ResultTokenIssuer::class)->issue($this->school, $this->ada, $this->exam, $this->admin);
+
+    $page = $this->actingAs($this->admin)->get(route('result-pins.details.broadcast', $this->exam->uuid))
+        ->assertOk()
+        ->assertSee('Or announce it on your WhatsApp broadcast list')
+        ->assertSee('JSS 1 Parents')
+        ->assertSee('Save 2 parent contacts')
+        ->assertSee(route('result-pins.details.contacts', $this->exam->uuid), false)
+        ->assertSee('https://wa.me/?text=', false)
+        ->getContent();
+
+    preg_match('#href="https://wa\.me/\?text=([^"]+)"#', $page, $matched);
+    $announcement = rawurldecode(html_entity_decode($matched[1]));
+
+    expect($announcement)->toContain('First Term 2026/2027 results for JSS 1')
+        ->and($announcement)->toContain($this->school->resultLinkUrl())
+        ->and($announcement)->not->toContain('Ada')
+        ->and($announcement)->not->toContain('AKN/001');
+
+    foreach (ResultCheckingPin::query()->where('school_id', $this->school->id)->get() as $pin) {
+        expect($announcement)->not->toContain((string) $pin->plainToken());
+    }
+});
+
+test('the parents\' WhatsApp numbers download as one contact file, one contact per number', function () {
+    // A brother of Ada's: the same mother, the same number.
+    Student::factory()->create([
+        'school_id' => $this->school->id, 'class_name' => 'JSS 1', 'is_active' => true,
+        'first_name' => 'Ike', 'last_name' => 'Obi', 'guardian_name' => 'Mrs Obi', 'guardian_phone' => '0803 123 4567',
+    ]);
+
+    $response = $this->actingAs($this->admin)->get(route('result-pins.details.contacts', $this->exam->uuid))->assertOk();
+
+    expect($response->headers->get('Content-Type'))->toContain('text/vcard')
+        ->and($response->headers->get('Content-Disposition'))->toContain('jss-1-parents.vcf');
+
+    $file = $response->getContent();
+    expect(substr_count($file, 'BEGIN:VCARD'))->toBe(2)
+        ->and($file)->toContain('TEL;TYPE=CELL:+2348031234567')
+        ->and($file)->toContain('FN:Mrs Obi (Ada & Ike\\, JSS 1)')
+        ->and($file)->toContain('TEL;TYPE=CELL:+2348055551234')
+        ->and($file)->not->toContain('Chi');
+});
+
+test('the contact file can be for the ticked pupils only, and only for the school\'s own class', function () {
+    $file = $this->actingAs($this->admin)->get(route('result-pins.details.contacts', [$this->exam->uuid, 'students' => [$this->ben->uuid]]))->getContent();
+
+    expect(substr_count($file, 'BEGIN:VCARD'))->toBe(1)->and($file)->toContain('Mr Eze');
+
+    $elsewhere = Examination::factory()->create();
+    $this->actingAs($this->admin)->get(route('result-pins.details.contacts', $elsewhere->uuid))->assertNotFound();
+});

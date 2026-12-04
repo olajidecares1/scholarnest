@@ -215,6 +215,7 @@ Route::prefix('p/{school:portal_key}/staff-portal')->name('staff.')->group(funct
                     Route::get('/whatsapp', [StaffResultDetailsController::class, 'staffWhatsAppQueue'])->name('whatsapp-queue');
                     Route::post('/whatsapp/{delivery}', [StaffResultDetailsController::class, 'staffSendOnWhatsApp'])->middleware('throttle:120,1')->name('whatsapp');
                     Route::get('/broadcast/{examination}', [StaffResultBroadcastController::class, 'staffShow'])->name('broadcast');
+                    Route::get('/broadcast/{examination}/contacts', [StaffResultBroadcastController::class, 'staffContacts'])->middleware('throttle:30,1')->name('contacts');
                 });
             });
 

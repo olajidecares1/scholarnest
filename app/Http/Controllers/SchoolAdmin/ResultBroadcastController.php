@@ -14,6 +14,8 @@ use App\Services\ResultDetails\ResultDetailsSender;
 use App\Services\WhatsApp\WhatsAppGateway;
 use App\Support\ResultDetailsRoutes;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Collection;
 use Illuminate\View\View;
 
 /**
@@ -87,6 +89,122 @@ class ResultBroadcastController extends Controller
             'resultLinkLive' => $school->resultLinkIsLive(),
             'sample' => $this->sample($school, $exam, $reachable->first() ?? $students->first()),
             'rt' => $rt,
+
+            // One announcement for a broadcast list the school keeps in its
+            // own WhatsApp: the same words for every parent, so nothing
+            // private (no token, no result), and the parents' numbers as a
+            // contact file to make the list with. See contacts().
+            'announcement' => $this->announcement($school, $exam),
+            'broadcastName' => mb_substr($exam->class_name.' Parents', 0, 25),
+            'contactCount' => $this->phoneBook($students, $numbers)->count(),
+        ]);
+    }
+
+    public function contacts(Request $request, string $examination): Response
+    {
+        $school = $request->user()->school;
+
+        return $this->contactFile($request, $school, Examination::query()->where('school_id', $school->id)->where('uuid', $examination)->firstOrFail());
+    }
+
+    /**
+     * The parents' WhatsApp numbers as a contact file (.vcf): opened on a
+     * phone, it saves them all at once, ready to add to a broadcast list.
+     * WhatsApp only delivers a broadcast to people who have the school's
+     * number saved too, and to numbers the school has saved.
+     *
+     * One contact per number: a parent of two pupils in the class is one
+     * contact, named with both children.
+     */
+    protected function contactFile(Request $request, School $school, Examination $exam): Response
+    {
+        $validated = $request->validate([
+            'students' => ['nullable', 'array', 'max:500'],
+            'students.*' => ['uuid'],
+        ]);
+
+        abort_unless($exam->school_id === $school->id, 404);
+
+        $chosen = $validated['students'] ?? [];
+        $students = $chosen === []
+            ? ExaminationResultCalculator::rosterFor($exam)
+            : $school->students()->where('class_name', $exam->class_name)->whereIn('uuid', $chosen)->orderBy('first_name')->get();
+
+        $numbers = $students->mapWithKeys(fn (Student $student) => [
+            $student->id => collect($this->contacts->forChannel($student, ResultDeliveryChannel::WhatsApp)),
+        ]);
+
+        $escape = fn (string $value) => str_replace(['\\', ',', ';', "\n", "\r"], ['\\\\', '\\,', '\\;', ' ', ''], $value);
+
+        $cards = $this->phoneBook($students, $numbers)->map(function (array $entry) use ($exam, $school, $escape) {
+            $children = implode(' & ', $entry['children']);
+            $name = "{$entry['name']} ({$children}, {$exam->class_name})";
+
+            return implode("\r\n", [
+                'BEGIN:VCARD',
+                'VERSION:3.0',
+                'FN:'.$escape($name),
+                'N:;'.$escape($name).';;;',
+                'TEL;TYPE=CELL:+'.$entry['digits'],
+                'ORG:'.$escape($school->name),
+                'NOTE:'.$escape("Parent/guardian of {$children}, {$exam->class_name}"),
+                'END:VCARD',
+            ]);
+        });
+
+        $filename = str($exam->class_name.' parents')->slug()->append('.vcf')->toString();
+
+        return response($cards->implode("\r\n")."\r\n", 200, [
+            'Content-Type' => 'text/vcard; charset=utf-8',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
+            'Cache-Control' => 'no-store',
+        ]);
+    }
+
+    /**
+     * Each parent number once, with the parent's name and their children.
+     *
+     * @param  Collection<int, Student>  $students
+     * @param  Collection<int, Collection<int, array{address: string, name: string}>>  $numbers
+     * @return Collection<string, array{digits: string, name: string, children: list<string>}>
+     */
+    protected function phoneBook(Collection $students, Collection $numbers): Collection
+    {
+        $book = [];
+
+        foreach ($students as $student) {
+            foreach ($numbers[$student->id] ?? [] as $contact) {
+                $digits = (string) preg_replace('/\D+/', '', (string) $contact['address']);
+
+                if ($digits === '') {
+                    continue;
+                }
+
+                $book[$digits] ??= ['digits' => $digits, 'name' => trim((string) ($contact['name'] ?? '')) ?: 'Parent', 'children' => []];
+                $book[$digits]['children'][] = $student->first_name;
+            }
+        }
+
+        return collect($book);
+    }
+
+    /**
+     * The announcement for a broadcast list: the same for every parent, so
+     * it names no child and carries no token.
+     */
+    protected function announcement(School $school, Examination $exam): string
+    {
+        return implode("\n", [
+            'Dear Parent/Guardian,',
+            '',
+            "The {$exam->term->label()} {$exam->session} results for {$exam->class_name} at {$school->name} are now out.",
+            '',
+            "Check your child's result here: ".$school->resultLinkUrl(),
+            '',
+            "Use the exam token the school sent you for your child. Please keep it private: it opens your child's result.",
+            '',
+            'Thank you.',
+            $school->name,
         ]);
     }
 

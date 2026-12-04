@@ -144,5 +144,71 @@
                 </p>
             @endif
         </form>
+
+        {{-- One announcement to a broadcast list the school keeps in its own
+             WhatsApp. The same words for every parent, so no token and no
+             result: those only ever go to each parent on their own (above).
+             See ResultBroadcastController::announcement() and contacts(). --}}
+        @php
+            $contactsUrl = $rt->url('contacts', $examination).($chosen === [] ? '' : '?'.http_build_query(['students' => $chosen]));
+        @endphp
+        <div
+            class="{{ $card }}"
+            data-broadcast-list
+            x-data="{
+                text: @js($announcement),
+                copied: false,
+                get link() { return 'https://wa.me/?text=' + encodeURIComponent(this.text) },
+                async copy() {
+                    try { await navigator.clipboard.writeText(this.text); this.copied = true; setTimeout(() => this.copied = false, 2500) } catch (e) {}
+                },
+            }"
+        >
+            <h2 class="flex items-center gap-2 font-bold text-gray-900 dark:text-white">
+                <i class="fa-solid fa-bullhorn text-[#1ebe5b]" aria-hidden="true"></i>
+                Or announce it on your WhatsApp broadcast list
+            </h2>
+            <small class="mt-1 block text-sm text-gray-700 dark:text-gray-300">
+                One message, sent at once to every parent on a broadcast list you keep in your school's WhatsApp. It says the results are out and where to check them; it holds no token or result, because everyone on the list gets the same words.
+            </small>
+
+            <ol class="mt-4 space-y-4 text-sm text-gray-800 dark:text-gray-100">
+                <li class="flex gap-3">
+                    <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gray-100 text-xs font-bold text-gray-700 dark:bg-gray-700 dark:text-gray-200">1</span>
+                    <div class="min-w-0 flex-1">
+                        <p class="font-semibold">Save the parents to your phone</p>
+                        <small class="block text-xs text-gray-600 dark:text-gray-300">On the phone with your school's WhatsApp: open the file, and its {{ $contactCount }} {{ Str::plural('number', $contactCount) }} are saved in one go. Only needed once, and again when new parents join.</small>
+                        <a href="{{ $contactsUrl }}" @class(['btn mt-2 inline-flex items-center gap-2 rounded-[8px] border border-gray-300 px-3 py-2 text-xs font-semibold text-gray-800 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-100 dark:hover:bg-gray-700', 'pointer-events-none opacity-50' => $contactCount === 0]) @if ($contactCount === 0) aria-disabled="true" @endif>
+                            <i class="fa-solid fa-address-book" aria-hidden="true"></i> Save {{ $contactCount }} parent {{ Str::plural('contact', $contactCount) }}
+                        </a>
+                    </div>
+                </li>
+                <li class="flex gap-3">
+                    <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gray-100 text-xs font-bold text-gray-700 dark:bg-gray-700 dark:text-gray-200">2</span>
+                    <div class="min-w-0 flex-1">
+                        <p class="font-semibold">Make the broadcast list in WhatsApp, once</p>
+                        <small class="block text-xs text-gray-600 dark:text-gray-300">In WhatsApp: ⋮ (Android) or Chats › ••• (iPhone), then <strong>New broadcast</strong>. Add the parents you just saved and name the list <strong class="font-mono">{{ $broadcastName }}</strong>. A parent only gets broadcasts if they have your school's number saved too.</small>
+                    </div>
+                </li>
+                <li class="flex gap-3">
+                    <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#25D366] text-xs font-bold text-white">3</span>
+                    <div class="min-w-0 flex-1">
+                        <p class="font-semibold">Send the announcement</p>
+                        <label for="broadcast-announcement" class="sr-only">Announcement</label>
+                        <textarea id="broadcast-announcement" x-model="text" rows="9" maxlength="2000" class="mt-2 w-full text-sm text-gray-900 dark:text-gray-100"></textarea>
+                        <div class="mt-2 flex flex-wrap gap-2">
+                            <a :href="link" href="https://wa.me/?text={{ rawurlencode($announcement) }}" target="_blank" rel="noopener" class="btn inline-flex items-center gap-2 rounded-[8px] bg-[#25D366] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1ebe5b]" data-open-whatsapp>
+                                <i class="fa-brands fa-whatsapp text-base" aria-hidden="true"></i> Open WhatsApp
+                            </a>
+                            <button type="button" x-on:click="copy()" class="btn inline-flex items-center gap-2 rounded-[8px] border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-800 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-100 dark:hover:bg-gray-700">
+                                <i class="fa-regular fa-copy" aria-hidden="true"></i>
+                                <span x-text="copied ? 'Copied' : 'Copy message'">Copy message</span>
+                            </button>
+                        </div>
+                        <small class="mt-2 block text-xs text-gray-600 dark:text-gray-300">WhatsApp opens with the message typed: pick <strong class="font-mono">{{ $broadcastName }}</strong> and press Send. If your list isn't offered (some iPhones), open the list in WhatsApp and paste the copied message.</small>
+                    </div>
+                </li>
+            </ol>
+        </div>
     </div>
 </x-dynamic-component>

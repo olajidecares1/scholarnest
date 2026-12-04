@@ -374,6 +374,7 @@ Route::middleware('result_pin_access')->name('result-pins.')->group(function () 
     // WhatsApp broadcast: the summary before the one action (details.send),
     // each parent sent their own child's details.
     Route::get(R::uri('result-pins.details.broadcast').'/{examination}', [ResultBroadcastController::class, 'show'])->name('details.broadcast');
+    Route::get(R::uri('result-pins.details.contacts').'/{examination}', [ResultBroadcastController::class, 'contacts'])->middleware('throttle:30,1')->name('details.contacts');
     Route::get(R::uri('result-pins.details.whatsapp-queue'), [ResultDetailsController::class, 'whatsAppQueue'])->name('details.whatsapp-queue');
     Route::post(R::uri('result-pins.details.whatsapp').'/{delivery}', [ResultDetailsController::class, 'sendOnWhatsApp'])->middleware('throttle:120,1')->name('details.whatsapp');
 

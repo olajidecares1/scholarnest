@@ -132,6 +132,7 @@ test('a class teacher can never touch another class\'s tokens or messages', func
     $this->actingAs($this->teacher, 'staff')->post(route('staff.tokens.generate', [$this->school, $this->otherExam]))->assertNotFound();
     $this->actingAs($this->teacher, 'staff')->get(route('staff.tokens.print', [$this->school, $this->otherExam]))->assertNotFound();
     $this->actingAs($this->teacher, 'staff')->get(route('staff.tokens.details.broadcast', [$this->school, $this->otherExam]))->assertNotFound();
+    $this->actingAs($this->teacher, 'staff')->get(route('staff.tokens.details.contacts', [$this->school, $this->otherExam]))->assertNotFound();
     $this->actingAs($this->teacher, 'staff')->post(route('staff.tokens.details.send', $this->school), ['channel' => 'email', 'examination' => $this->otherExam->uuid, 'all' => '1'])->assertForbidden();
 
     // A School Admin's message to that class's parents: not in this teacher's history.
@@ -183,7 +184,13 @@ test('a class teacher sends their class\'s details to parents, in the staff port
 
     // And the broadcast page.
     $this->actingAs($this->teacher, 'staff')->get(route('staff.tokens.details.broadcast', [$this->school, $this->exam]))
-        ->assertOk()->assertSee('Send to 2 parents on WhatsApp');
+        ->assertOk()->assertSee('Send to 2 parents on WhatsApp')
+        ->assertSee('Or announce it on your WhatsApp broadcast list')
+        ->assertSee(route('staff.tokens.details.contacts', [$this->school, $this->exam]), false);
+
+    // The class's parents as a contact file, for the broadcast list.
+    $file = $this->actingAs($this->teacher, 'staff')->get(route('staff.tokens.details.contacts', [$this->school, $this->exam]))->assertOk()->getContent();
+    expect(substr_count($file, 'BEGIN:VCARD'))->toBe(2)->and($file)->toContain('+2348031234567');
 });
 
 test('a class teacher downloads their class\'s tokens as an A4 PDF, or opens it to print', function () {

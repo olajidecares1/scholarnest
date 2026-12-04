@@ -24,6 +24,7 @@ final class ResultDetailsRoutes
         'whatsapp' => 'result-pins.details.whatsapp',
         'whatsapp-queue' => 'result-pins.details.whatsapp-queue',
         'broadcast' => 'result-pins.details.broadcast',
+        'contacts' => 'result-pins.details.contacts',
         'tokens' => 'result-pins.index',
         'results' => 'results.index',
         'student' => 'students.show',
@@ -37,6 +38,7 @@ final class ResultDetailsRoutes
         'whatsapp' => 'staff.tokens.details.whatsapp',
         'whatsapp-queue' => 'staff.tokens.details.whatsapp-queue',
         'broadcast' => 'staff.tokens.details.broadcast',
+        'contacts' => 'staff.tokens.details.contacts',
         'tokens' => 'staff.tokens.index',
         'results' => 'staff.results.index',
         // A class teacher edits a pupil's parent contacts on My Class.

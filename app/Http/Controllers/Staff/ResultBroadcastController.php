@@ -8,6 +8,7 @@ use App\Models\Examination;
 use App\Models\School;
 use App\Support\ResultDetailsRoutes;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\View\View;
 
 /**
@@ -23,5 +24,13 @@ class ResultBroadcastController extends SchoolAdminResultBroadcastController
         $this->authorizeExamination($request, $examination);
 
         return $this->page($request, $this->teacherSchool($request), $examination, ResultDetailsRoutes::staff($this->teacherSchool($request)));
+    }
+
+    /** The class's parents as a contact file, see the School Admin's. */
+    public function staffContacts(Request $request, School $school, Examination $examination): Response
+    {
+        $this->authorizeExamination($request, $examination);
+
+        return $this->contactFile($request, $this->teacherSchool($request), $examination);
     }
 }
