@@ -103,6 +103,14 @@ class StudentImportParser
     {
         [$headerIndex, $map] = $this->findHeader($rows);
 
+        // A plain "Phone No." beside a Parent / Guardian column is the
+        // parent's number: pupils on a school register rarely have their own,
+        // and the parent's is the one the school needs.
+        if (in_array('guardian_name', $map, true) && ! in_array('guardian_phone', $map, true)
+            && ($phoneColumn = array_search('phone', $map, true)) !== false) {
+            $map[$phoneColumn] = 'guardian_phone';
+        }
+
         $mapped = array_unique(array_values($map));
         // "Surname" + "Other Names" is as common on a register as
         // "Last Name" + "First Name"; the other names are the given names.
@@ -256,12 +264,25 @@ class StudentImportParser
             }
         }
 
-        // Longer headings that still clearly say what they are.
+        $about = fn (string ...$words) => array_filter($words, fn ($word) => str_contains($key, $word)) !== [];
+        $parentish = $about('parent', 'guardian', 'father', 'mother', 'sponsor');
+
+        // Longer headings that still clearly say what they are: "Name of
+        // Student/Pupil", "Address of Parent / Guardian", "Parent's Phone
+        // No.", and so on.
         return match (true) {
             str_starts_with($key, 'dateofbirth') => 'date_of_birth',
             str_starts_with($key, 'surname') => 'last_name',
             str_starts_with($key, 'firstname') => 'first_name',
             str_starts_with($key, 'admissionn') => 'admission_number',
+            $parentish && $about('email') => 'guardian_email',
+            $parentish && $about('phone', 'tel', 'mobile', 'gsm', 'contact', 'number') => 'guardian_phone',
+            $parentish && $about('address') => 'address',
+            $parentish && ($about('name') || in_array($key, ['parents', 'guardians', 'parentsguardians', 'parentorguardian', 'parentsorguardians'], true)) => 'guardian_name',
+            $parentish => null,
+            $about('email') => null,
+            $about('address') => 'address',
+            $about('name') && $about('student', 'pupil', 'child', 'learner', 'ward') && ! $about('first', 'last', 'middle', 'other', 'sur') => 'full_name',
             default => null,
         };
     }

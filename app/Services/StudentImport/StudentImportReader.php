@@ -368,11 +368,13 @@ class StudentImportReader
                     continue;
                 }
 
-                $y = (float) ($matrix[5] ?? 0);
+                // Keyed in hundredths of a point: a float array key is cut
+                // to a whole number (and PHP warns about it).
+                $y = (int) round((float) ($matrix[5] ?? 0) * 100);
                 $key = null;
 
                 foreach (array_keys($byHeight) as $existing) {
-                    if (abs($existing - $y) <= 2.5) {
+                    if (abs($existing - $y) <= 250) {
                         $key = $existing;
                         break;
                     }

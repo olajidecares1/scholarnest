@@ -473,6 +473,74 @@ test('a table in a PDF is read, ignoring titles, repeated headings and footers',
         ->and($result['rows'][1]['data']['gender'])->toBe('male');
 });
 
+test('a school register in its own words is read: "Name of Student/Pupil", the parent\'s address and phone, a total line', function () {
+    // As a school sent it: one name column with a long heading, the parent's
+    // details beside it, a column we keep no record of, and a total under it.
+    // Landscape with every cell on one line, as theirs was.
+    $html = '<style>td { white-space: nowrap; font-size: 10px; padding: 2px 6px; }</style><table>'
+        .'<tr><td>S/N</td><td>Name of Student/Pupil</td><td>Gender</td><td>Date of Birth</td><td>Parent / Guardian</td><td>Address of Parent / Guardian</td><td>Phone No.</td><td>Religion</td></tr>'
+        .'<tr><td>1</td><td>Amos Taiwo</td><td>Male</td><td>29th April 2012</td><td>Mr and Mrs Amos</td><td>Ajoke Oloore Street, Edu</td><td>09038075569</td><td>Christian</td></tr>'
+        .'<tr><td>16</td><td>Rasheed Rodiat</td><td>Female</td><td></td><td>Mr &amp; Mrs Rasheed</td><td>Ajiboye Olawale Street</td><td>07018358082</td><td>Muslim</td></tr>'
+        .'<tr><td>22</td><td>Olatunde Happiness</td><td>Female</td><td>27th February 2013</td><td>Mr &amp; Mrs Olatunde</td><td></td><td></td><td>Christian</td></tr>'
+        .'</table><p>Total: 3 students &middot; Male: 1 &middot; Female: 2</p>';
+
+    $path = tempnam(sys_get_temp_dir(), 'pdf');
+    file_put_contents($path, Pdf::loadHTML($html)->setPaper('a4', 'landscape')->output());
+
+    $rows = app(StudentImportReader::class)->read(new UploadedFile($path, 'list.pdf', null, null, true));
+    $result = app(StudentImportParser::class)->parse($rows, true);
+
+    expect($result['rows'])->toHaveCount(3)
+        ->and(collect($result['rows'])->pluck('errors')->flatten()->all())->toBe([]);
+
+    $amos = $result['rows'][0]['data'];
+    expect($amos['last_name'])->toBe('Amos')
+        ->and($amos['first_name'])->toBe('Taiwo')
+        ->and($amos['gender'])->toBe('male')
+        ->and($amos['date_of_birth'])->toBe('2012-04-29')
+        ->and($amos['guardian_name'])->toBe('Mr and Mrs Amos')
+        ->and($amos['address'])->toBe('Ajoke Oloore Street, Edu')
+        // The parent's number, not the pupil's own.
+        ->and($amos['guardian_phone'])->toBe('09038075569')
+        ->and($amos['phone'])->toBeNull();
+
+    expect($result['rows'][1]['data']['date_of_birth'])->toBeNull()
+        ->and($result['rows'][2]['data']['guardian_phone'])->toBeNull();
+});
+
+test('long headings are read for what they clearly say, and nothing else', function (string $heading, ?string $field) {
+    $rows = [['Name', 'Gender', $heading], ['Ada Obi', 'F', 'x']];
+    $result = app(StudentImportParser::class)->parse($rows, true);
+
+    $expected = $field === null ? ['Name', 'Gender'] : ['Name', 'Gender', StudentImportParser::FIELDS[$field]];
+    expect($result['columns'])->toBe($expected);
+})->with([
+    ['Name of Parent/Guardian', 'guardian_name'],
+    ["Parent's Phone No.", 'guardian_phone'],
+    ['Guardian Phone Number', 'guardian_phone'],
+    ["Parent's E-mail", 'guardian_email'],
+    ['Home Address', 'address'],
+    ["Parent's Occupation", null],
+    ['Religion', null],
+    ['State of Origin', null],
+]);
+
+test('a list whose only name column is "Name of Student/Pupil" goes all the way through', function () {
+    $this->school->update(['school_code' => 'DBF', 'current_session' => '2026/2027', 'auto_generate_admission_numbers' => true]);
+
+    $csv = "S/N,Name of Student/Pupil,Gender,Parent / Guardian,Phone No.\n"
+        ."1,Amos Taiwo,Male,Mr and Mrs Amos,09038075569\n";
+
+    $token = uploadList($this, importCsv($csv));
+
+    $this->actingAs($this->admin)->post(route('students.import.store', ['token' => $token]));
+
+    $pupil = Student::sole();
+    expect($pupil->first_name)->toBe('Taiwo')
+        ->and($pupil->last_name)->toBe('Amos')
+        ->and($pupil->guardian_phone)->toBe('09038075569');
+});
+
 test('a file without recognisable headings is refused with guidance', function () {
     $this->actingAs($this->admin)
         ->post(route('students.import.preview'), [
