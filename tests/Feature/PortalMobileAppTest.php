@@ -370,8 +370,8 @@ test('the narrow-screen and landscape rules are actually in the built stylesheet
         ->and($css)->toContain('.edn-portal-main')
         ->and($css)->toContain('.edn-bottom-nav')
 
-        // Three columns on a 320px phone, four once there is 360px.
-        ->and($css)->toContain('min-width:360px');
+        // Three columns on a phone, four once a tablet has 540px.
+        ->and($css)->toContain('min-width:540px');
 });
 
 test('the phone layout is compact where it used to be tall', function () {

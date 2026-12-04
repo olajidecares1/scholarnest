@@ -210,9 +210,8 @@
             >
                 <h2 class="px-2 text-[15px] font-semibold text-gray-900 dark:text-gray-100">{{ \Illuminate\Support\Str::ucfirst(mb_strtolower((string) $category)) }}</h2>
 
-                {{-- Four across on a phone (three below 360px), more as a
-                     tablet widens. --}}
-                <div class="mt-2.5 grid grid-cols-3 gap-y-1 min-[360px]:grid-cols-4 min-[540px]:grid-cols-5 md:grid-cols-6">
+                {{-- Three across on a phone, more as a tablet widens. --}}
+                <div class="mt-3 grid grid-cols-3 gap-y-2 min-[540px]:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
                     @foreach ($items as $item)
                         @php
                             $isActive = ! empty($item['active']);
@@ -223,14 +222,14 @@
                             @if ($searchable) x-show="has(@js($item['label']))" @endif
                             @if ($isActive) aria-current="page" @endif
                             title="{{ $item['description'] ?? $item['label'] }}"
-                            class="edn-grid-item flex flex-col items-center gap-1.5 rounded-[10px] px-1 py-2 text-center transition-colors duration-100 hover:bg-gray-50 active:bg-gray-100 dark:hover:bg-gray-700/40 dark:active:bg-gray-700/70"
+                            class="edn-grid-item flex flex-col items-center gap-2 rounded-[12px] px-1 py-2.5 text-center transition-colors duration-100 hover:bg-gray-50 active:bg-gray-100 dark:hover:bg-gray-700/40 dark:active:bg-gray-700/70"
                         >
                             <span @class([
-                                'relative flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px]',
+                                'relative flex h-14 w-14 shrink-0 items-center justify-center rounded-[16px]',
                                 $tint,
                                 'outline outline-2 outline-offset-2 outline-primary-500 dark:outline-primary-300' => $isActive,
                             ])>
-                                <i class="{{ $item['icon'] }} fa-fw text-[18px] leading-none" aria-hidden="true"></i>
+                                <i class="{{ $item['icon'] }} fa-fw text-[22px] leading-none" aria-hidden="true"></i>
 
                                 @if ($badge)
                                     <span class="absolute -right-1.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-semibold leading-none text-white ring-2 ring-white dark:ring-gray-800">{{ $badge > 99 ? '99+' : $badge }}</span>
@@ -238,7 +237,7 @@
                             </span>
 
                             <small @class([
-                                'line-clamp-2 w-full text-[12px] leading-[1.25]',
+                                'line-clamp-2 w-full text-[13px] leading-[1.25]',
                                 'font-semibold text-primary-700 dark:text-primary-300' => $isActive,
                                 'font-medium text-gray-700 dark:text-gray-300' => ! $isActive,
                             ])>{{ $item['label'] }}</small>
