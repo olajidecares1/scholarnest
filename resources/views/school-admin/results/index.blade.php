@@ -53,7 +53,10 @@
 
         <x-flash-alert />
 
-        @if (session('status'))
+        {{-- A class push that left results out: the message, with why. --}}
+        <x-results.push-skipped />
+
+        @if (session('status') && ! session('push_skipped'))
             <div class="rounded-[5px] bg-green-50 p-4 text-sm font-medium text-green-700 dark:bg-green-900/30 dark:text-green-400 lg:rounded-[10px]">
                 {{ session('status') }}
             </div>

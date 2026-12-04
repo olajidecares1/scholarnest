@@ -10,10 +10,11 @@ use Illuminate\Support\Collection;
 /**
  * Is this report card finished enough to publish?
  *
- * The repository is what a parent reads, so a half-entered card must not reach
- * it. A parent who opens a report card with three subjects on it and comes
- * back to find nine has not been given a corrected result, they were given an
- * unfinished one and told it was final.
+ * A card goes out with the subjects that have been marked: schools asked to
+ * push without every subject recorded (a subject the class does not take, or
+ * one whose marks come later; pushing again adds it). What is still refused is
+ * a card with no marks at all, and a mark that is only half there (a test
+ * with no exam, or the other way round), which is a figure nobody can check.
  *
  * The answer is a LIST of what is missing rather than a yes or no, because
  * "this result is incomplete" is not something a teacher can act on. "No score
@@ -40,19 +41,15 @@ class ResultCompleteness
             return ['This examination has no subjects yet, so there is no result to publish.'];
         }
 
-        $blockers = [];
-
-        // A combined subject and its separate subjects on one sheet are
-        // alternatives: whichever the school does not use may stay blank
-        // (CombinedSubjects). Everything else still needs a score.
-        $missing = CombinedSubjects::missing(
-            $subjects->pluck('name'),
-            $subjects->filter(fn (ExaminationSubject $subject) => $subject->scores->isNotEmpty())->pluck('name'),
-        );
-
-        if ($missing !== []) {
-            $blockers[] = 'No score has been recorded for '.$this->listOf(collect(array_values($missing))).'.';
+        // Every subject need not be marked: a school may push what it has
+        // (a subject the class does not take, or one still to come), and the
+        // card shows the subjects that have a mark. A pupil with no mark at
+        // all has no card to show.
+        if ($subjects->every(fn (ExaminationSubject $subject) => $subject->scores->isEmpty())) {
+            return ['No marks have been recorded for this pupil yet.'];
         }
+
+        $blockers = [];
 
         // A total with no test or exam mark behind it is a figure nobody can
         // check. The score-entry grid always writes both, so this catches

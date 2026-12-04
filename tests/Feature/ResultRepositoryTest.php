@@ -130,13 +130,24 @@ test('the stored card carries the marks, not a pointer to them', function () {
         ->and($payload['remarks']['principal'])->toBe('Well done.');
 });
 
-test('an incomplete result is refused, and says which subject is missing', function () {
+test('a result is pushed without every subject recorded, and the card shows the subjects with a mark', function () {
     gradeSubject($this->examination, $this->student, 'Mathematics');
     ungradedSubject($this->examination, 'English Language');
 
     $this->actingAs($this->admin)
         ->post(route('results.push', [$this->examination, $this->student]))
-        ->assertSessionHasErrors(['repository' => 'No score has been recorded for English Language.']);
+        ->assertSessionHasNoErrors();
+
+    $subjects = collect(RepositoryResult::sole()->payload['subjects'] ?? [])->pluck('name');
+    expect($subjects)->toContain('Mathematics')->not->toContain('English Language');
+});
+
+test('a pupil with no marks at all is not pushed', function () {
+    gradeSubject($this->examination, Student::factory()->create(['school_id' => $this->school->id, 'class_name' => 'JSS 1']), 'Mathematics');
+
+    $this->actingAs($this->admin)
+        ->post(route('results.push', [$this->examination, $this->student]))
+        ->assertSessionHasErrors(['repository' => 'No marks have been recorded for this pupil yet.']);
 
     expect(RepositoryResult::count())->toBe(0);
 });

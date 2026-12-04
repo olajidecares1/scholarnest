@@ -177,18 +177,19 @@ test('a school that scores the separate subjects: complete, publishable, and the
     expect($card)->toHaveCount(16)->toContain(...JSS_2_3_SEPARATE)->not->toContain(...JSS_2_3_COMBINED);
 });
 
-test('a subject missing either way still holds the result back, saying both ways to complete it', function () {
+test('a subject missing either way shows as in progress, but may still be pushed', function () {
+    // Schools push what they have; the card shows the subjects with a mark.
     [$examination, $student] = jssSheetScoredIn($this, [...JSS_2_3_PLAIN, 'BST 2 (Basic Science & Technology)', 'RNV (Social Studies, CRS & Civic Education)', 'PVS (Agric & Home Economics)']);
 
-    expect(app(ResultCompleteness::class)->blockers($examination, $student))
-        ->toBe(['No score has been recorded for BST 1 (PHE & ICT) (or PHE and ICT).'])
+    expect(app(ResultCompleteness::class)->blockers($examination, $student))->toBe([])
         ->and(jssStatus($examination, $student))->toBe('In Progress');
 });
 
-test('an everyday subject left blank still holds the result back', function () {
+test('an everyday subject left blank does not hold the result back, and is left off the card', function () {
     [$examination, $student] = jssSheetScoredIn($this, ['English Language', 'Mathematics', 'Business Studies', 'Music', 'French', 'Yoruba', ...JSS_2_3_COMBINED]);
 
-    expect(app(ResultCompleteness::class)->blockers($examination, $student))->toBe(['No score has been recorded for Phonics.']);
+    expect(app(ResultCompleteness::class)->blockers($examination, $student))->toBe([])
+        ->and(ReportCardData::for($examination, $student)['subjects']->pluck('name'))->not->toContain('Phonics');
 });
 
 test('the School Admin, the class teacher, the student and the parent all see both forms', function () {

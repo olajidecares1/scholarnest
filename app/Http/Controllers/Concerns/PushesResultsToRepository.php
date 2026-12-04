@@ -106,6 +106,16 @@ trait PushesResultsToRepository
             $message .= " {$unchanged} already pushed and unchanged since were left as they are.";
         }
 
+        // Not JSON: the reasons go with the message, or a teacher is told
+        // "28 were not ready" and left to guess why.
+        if (! $request->wantsJson() && $outcome['skipped'] !== []) {
+            return back()->with('status', $message)->with('push_skipped', [
+                'class' => $examination->class_name,
+                'none_pushed' => $outcome['published'] === 0,
+                'reasons' => $outcome['skipped'],
+            ]);
+        }
+
         return $this->done($request, $message, [
             'published' => $outcome['published'],
             'unchanged' => $unchanged,
