@@ -633,9 +633,9 @@
                 <td class="bar" style="padding: 0; color: {{ $brandAccent }};">
                     <table style="width: 100%; border-collapse: collapse;">
                         <tr>
-                            <td style="width: 110px; border: none; padding: 5px 8px;"></td>
+                            <td style="width: 150px; border: none; padding: 5px 8px;"></td>
                             <td style="border: none; padding: 5px 8px; text-align: center; letter-spacing: 1px; color: {{ $brandAccent }};">{{ $footerMotto ?: $school->name }}</td>
-                            <td style="width: 110px; border: none; padding: 5px 8px; text-align: right; font-size: 6.5px; font-weight: normal; letter-spacing: 0.2px; text-transform: none; color: #cbd5e1; white-space: nowrap;" data-powered-by>Powered by AkademicNest.com</td>
+                            <td style="width: 150px; border: none; padding: 5px 8px; text-align: right; font-size: 8.5px; font-weight: bold; letter-spacing: 0.2px; text-transform: none; color: #ffffff; white-space: nowrap;" data-powered-by>Powered by AkademicNest.com</td>
                         </tr>
                     </table>
                 </td>
@@ -668,7 +668,7 @@
                     graded on the school's grading scale shown on the term card.
                 </div>
 
-                <div style="margin-top: 10px; text-align: right; font-size: 7px; color: #9ca3af;" data-powered-by>Powered by AkademicNest.com</div>
+                <div style="margin-top: 10px; text-align: right; font-size: 8.5px; font-weight: bold; color: #4b5563;" data-powered-by>Powered by AkademicNest.com</div>
             </div>
         @endif
     </body>

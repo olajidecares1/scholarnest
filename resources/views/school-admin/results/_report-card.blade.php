@@ -687,9 +687,9 @@
         {{-- "Powered by AkademicNest.com" at the right end, with a space as
              wide on the left so the motto stays centred, as on the PDF. --}}
         <div class="flex shrink-0 items-center py-1.5" style="color: {{ $brandAccent }}; background-color: {{ $brandSecondary }};">
-            <span class="w-[110px] shrink-0" aria-hidden="true"></span>
+            <span class="w-[160px] shrink-0" aria-hidden="true"></span>
             <span class="min-w-0 flex-1 text-center text-[8.5px] font-bold uppercase tracking-widest">{{ $footerMotto ?: $school->name }}</span>
-            <span class="w-[110px] shrink-0 whitespace-nowrap pr-2 text-right text-[6.5px] tracking-normal text-slate-300" data-powered-by>Powered by AkademicNest.com</span>
+            <span class="w-[160px] shrink-0 whitespace-nowrap pr-3 text-right text-[8.5px] font-bold tracking-normal text-white" data-powered-by>Powered by AkademicNest.com</span>
         </div>
     </div>
 </div>
