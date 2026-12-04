@@ -31,3 +31,8 @@ Schedule::command('registrations:remind-incomplete')
 Schedule::command('cbt:close-expired')
     ->everyMinute()
     ->withoutOverlapping();
+
+// Old security events and long-expired blocks (SecurityPruneCommand).
+Schedule::command('security:prune')
+    ->dailyAt('03:10')
+    ->withoutOverlapping();

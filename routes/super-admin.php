@@ -23,6 +23,7 @@ use App\Http\Controllers\SuperAdmin\ResultPinController;
 use App\Http\Controllers\SuperAdmin\RoleController;
 use App\Http\Controllers\SuperAdmin\SchoolController;
 use App\Http\Controllers\SuperAdmin\SearchController;
+use App\Http\Controllers\SuperAdmin\SecurityController;
 use App\Http\Controllers\SuperAdmin\SettingsController;
 use App\Http\Controllers\SuperAdmin\SubscriptionApprovalController;
 use App\Http\Controllers\SuperAdmin\SupportTicketController as SuperAdminSupportTicketController;
@@ -294,6 +295,13 @@ Route::name('plans.')->middleware('permission:manage_settings')->group(function 
 });
 
 Route::get(R::uri('super-admin.audit-logs.index'), [AuditLogController::class, 'index'])->name('audit-logs.index')->middleware('permission:manage_audit_logs');
+
+// Suspicious activity and blocked addresses. See SecurityController.
+Route::name('security.')->middleware('permission:manage_security')->group(function () {
+    Route::get(R::uri('super-admin.security.index'), [SecurityController::class, 'index'])->name('index');
+    Route::post(R::uri('super-admin.security.block'), [SecurityController::class, 'block'])->middleware('throttle:30,1')->name('block');
+    Route::delete(R::uri('super-admin.security.unblock').'/{blockedIp}', [SecurityController::class, 'unblock'])->middleware('throttle:30,1')->name('unblock');
+});
 
 // The report card and ID card as schools receive them. Read-only, and behind
 // manage_settings because it can render any school's real crest and details.

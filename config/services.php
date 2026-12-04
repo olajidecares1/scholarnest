@@ -92,4 +92,10 @@ return [
         'app_secret' => env('WHATSAPP_APP_SECRET'),
     ],
 
+    // Free GeoLite2 databases for approximate address locations on the
+    // Super Admin's Security page. See SecurityGeoipUpdateCommand.
+    'maxmind' => [
+        'account_id' => env('MAXMIND_ACCOUNT_ID'),
+        'license_key' => env('MAXMIND_LICENSE_KEY'),
+    ],
 ];

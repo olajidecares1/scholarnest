@@ -51,6 +51,7 @@ final class SuperAdminNavigation
             ['super-admin.settings.whatsapp', 'WhatsApp', 'manage_settings'],
             ['super-admin.settings.index', 'System Settings', 'manage_settings'],
             ['super-admin.audit-logs.index', 'Audit Logs', 'manage_audit_logs'],
+            ['super-admin.security.index', 'Security', 'manage_security'],
         ],
     ];
 

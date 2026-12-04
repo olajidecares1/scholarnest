@@ -64,6 +64,12 @@ class SecurityHeaders
             'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()'
         );
 
+        // Chrome-based browsers no longer name the phone model in their
+        // description ("Android 10; K"). Asked like this, they send it, and
+        // the Android version, on the next request, for the Security page's
+        // record of suspicious activity (App\Services\Security\DeviceDetector).
+        $response->headers->set('Accept-CH', 'Sec-CH-UA-Model, Sec-CH-UA-Platform-Version');
+
         // A response that brought its own policy keeps it: the service worker
         // states one that lets it keep the font files the layouts link, see
         // PwaController::serviceWorker().

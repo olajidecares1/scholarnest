@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Security\SecurityMonitor;
 use Database\Factories\AuditLogFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -81,9 +82,24 @@ class AuditLog extends Model
      * $actorName bypasses the Auth::user() derivation entirely and records
      * a human-readable actor with no user_id, rather than guessing.
      */
+    /**
+     * Changes to who can do what on the platform, copied to the Security page
+     * (App\Services\Security\SecurityMonitor) as they are made: someone who
+     * broke in would start here.
+     */
+    public const SENSITIVE = [
+        'role.created', 'role.updated', 'role.deleted',
+        'team.added', 'user.created', 'user.activated', 'user.deactivated',
+        'school.deleted', 'settings.updated',
+    ];
+
     public static function record(string $action, string $description, ?Model $subject = null, ?string $actorName = null): self
     {
         $user = $actorName === null ? Auth::user() : null;
+
+        if (in_array($action, self::SENSITIVE, true)) {
+            app(SecurityMonitor::class)->record(request(), 'sensitive.change', SecurityEvent::MEDIUM, $description, ['action' => $action], $user instanceof Model ? $user : null, 'web');
+        }
 
         return self::create([
             'school_id' => self::resolveSchoolId($subject),

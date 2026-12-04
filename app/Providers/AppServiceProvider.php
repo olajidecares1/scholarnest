@@ -6,6 +6,7 @@ use App\Services\DocumentExtraction\LocalQuestionExtractor;
 use App\Services\DocumentExtraction\QuestionExtractionProvider;
 use App\Services\Mail\MailLogo;
 use App\Services\QueueWorkerHealth;
+use App\Services\Security\IpLocation;
 use App\Services\Tenancy\TenantResolver;
 use App\Services\WhatsApp\CloudApiWhatsAppGateway;
 use App\Services\WhatsApp\WhatsAppGateway;
@@ -36,6 +37,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        // One copy per request, so the location databases are opened once.
+        $this->app->singleton(IpLocation::class);
+
         // Document extraction runs locally, with no key, no credit and no
         // network. The binding is here rather than type-hinted directly so a
         // different engine, OCR for scanned pages, or a hosted model, can be

@@ -19,6 +19,7 @@ use App\Http\Middleware\EnsureStaffIsTeacher;
 use App\Http\Middleware\EnsureStudentIsActive;
 use App\Http\Middleware\EnsureUserIsSchoolAdmin;
 use App\Http\Middleware\EnsureUserIsSuperAdmin;
+use App\Http\Middleware\Firewall;
 use App\Http\Middleware\LogsOutIdleUsers;
 use App\Http\Middleware\OfflineSupport;
 use App\Http\Middleware\RedirectToCanonicalHost;
@@ -125,6 +126,11 @@ return Application::configure(basePath: dirname(__DIR__))
             // array_unique in getGlobalMiddleware keeps this copy and drops the
             // default one, so it still runs exactly once.
             TrustProxies::class,
+
+            // Straight after the visitor's address is known: a blocked
+            // address, a hacking tool or a scanner is turned away before
+            // anything else runs. See the class.
+            Firewall::class,
 
             RedirectToHttps::class,
 

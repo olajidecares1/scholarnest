@@ -110,9 +110,13 @@ describe('a slug cannot name a file', function () {
     test('a traversal attempt is simply not a document', function () {
         // The slug is a KEY into a fixed list, never part of a path, so there
         // is nothing to escape from, "../.env" is not a key.
-        foreach (['..%2F..%2F.env', 'terms-and-conditions', 'anything'] as $attempt) {
+        foreach (['terms-and-conditions', 'anything'] as $attempt) {
             $this->get('/legal/'.$attempt)->assertNotFound();
         }
+
+        // A traversal is refused before it gets here, by the Firewall
+        // middleware; either way nothing is served.
+        expect($this->get('/legal/..%2F..%2F.env')->getStatusCode())->toBeIn([403, 404]);
     });
 
     test('the resolver refuses an unknown slug rather than returning nothing', function () {

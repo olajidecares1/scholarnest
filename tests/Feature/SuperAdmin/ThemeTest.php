@@ -328,7 +328,9 @@ describe('the logo and favicon survive losing the disk', function () {
         $this->get('/branding/page.html')->assertNotFound();
 
         // One path segment only: nothing outside branding/ can be named.
-        $this->get('/branding/..%2F..%2F.env')->assertNotFound();
+        // Refused by the Firewall middleware before it gets here; either
+        // way nothing is served.
+        expect($this->get('/branding/..%2F..%2F.env')->getStatusCode())->toBeIn([403, 404]);
     });
 
     test('with no logo uploaded the bundled mark stands in', function () {

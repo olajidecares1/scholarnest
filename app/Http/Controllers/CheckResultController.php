@@ -7,6 +7,7 @@ use App\Http\Requests\IdentifyStudentRequest;
 use App\Http\Requests\VerifyResultPinRequest;
 use App\Models\ResultCheckingPinUsage;
 use App\Models\School;
+use App\Models\SecurityEvent;
 use App\Models\Student;
 use App\Services\IdentifierGenerator;
 use App\Services\PublishedResultData;
@@ -15,6 +16,7 @@ use App\Services\ResultAccessPolicy;
 use App\Services\ResultCheckIdentity;
 use App\Services\ResultRepository;
 use App\Services\ResultTokenVerifier;
+use App\Services\Security\SecurityMonitor;
 use App\Support\DownloadName;
 use App\Support\PreviousIdentifier;
 use App\Support\ResultCheckRoutes;
@@ -159,6 +161,18 @@ class CheckResultController extends Controller
 
         if ($usage === null) {
             $request->hit($school);
+
+            // A wrong PIN, for the Security page; a great many from one
+            // address is someone guessing, and the address is blocked.
+            if ($this->verifier->lastOutcome !== ResultTokenAccessOutcome::ResultUnavailable) {
+                $monitor = app(SecurityMonitor::class);
+                $limit = config('security.limits.result_pin');
+                $monitor->record($request, 'pin.failed', SecurityEvent::LOW, "Wrong result PIN for {$student->fullName()}", schoolId: $school->id);
+
+                if ($monitor->strike($request, 'result-pin', $limit['attempts'], $limit['minutes'], $limit['block_minutes'], 'Result PIN guessing')) {
+                    $monitor->record($request, 'pin.guessing', SecurityEvent::HIGH, "{$limit['attempts']} wrong result PINs in {$limit['minutes']} minutes from one address", schoolId: $school->id);
+                }
+            }
 
             // One message for every kind of failure, with ONE exception.
             //

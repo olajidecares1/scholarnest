@@ -43,6 +43,7 @@ class AdminRole extends Model
         'manage_result_pins' => 'Manage Result PINs',
         'manage_settings' => 'Manage System Settings',
         'manage_audit_logs' => 'View Audit Logs',
+        'manage_security' => 'Security: View Suspicious Activity & Block Addresses',
     ];
 
     /**
