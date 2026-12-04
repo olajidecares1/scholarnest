@@ -101,7 +101,8 @@ test('JSS 2 and 3 take each combined subject followed by its separate subjects, 
     expect(DefaultClassSubjects::namesForGroup('jss_2_3'))->toBe(JSS_2_3_LIST);
 
     foreach (array_keys(DefaultClassSubjects::groups()) as $group) {
-        if ($group !== 'jss_2_3') {
+        // jss_2_3_cbt is the same list with CBT subjects, see CbtSubjectsTest.
+        if (! in_array($group, ['jss_2_3', 'jss_2_3_cbt'], true)) {
             expect(DefaultClassSubjects::namesForGroup($group))->not->toContain(...JSS_2_3_COMBINED);
         }
     }

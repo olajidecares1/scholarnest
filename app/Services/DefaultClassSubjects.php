@@ -23,9 +23,20 @@ use Illuminate\Support\Collection;
  * Which list a class takes is its "group" (reception, nursery_1, primary,
  * jss_1, sss_science, ...), worked out from the class's name, the level it
  * is filed under and, for SS classes, its department. See groupFor().
+ *
+ * A school that runs CBT for every subject (schools.cbt_subjects, switched
+ * on under Class Subjects) gives its JSS and SS classes the "_cbt" version
+ * of their group: the same list with a CBT subject straight after each
+ * subject ("Mathematics", "Mathematics CBT", ...). See withCbt().
  */
 class DefaultClassSubjects
 {
+    /** What a CBT subject's name ends with: "Physics CBT". */
+    public const CBT_SUFFIX = ' CBT';
+
+    /** The groups that have a CBT version: JSS 1 to SS 3. */
+    private const CBT_GROUP_PREFIXES = ['jss', 'sss'];
+
     // ------------------------------------------------------------------
     // The lists
     // ------------------------------------------------------------------
@@ -54,7 +65,46 @@ class DefaultClassSubjects
             ];
         }
 
+        // Each JSS and SS list again, with a CBT subject after each subject,
+        // for the schools that run CBT for every subject.
+        foreach ($groups as $key => $group) {
+            if (! str_starts_with($key, 'jss') && ! str_starts_with($key, 'sss')) {
+                continue;
+            }
+
+            $groups[$key.'_cbt'] = [
+                'label' => $group['label'].' (with CBT)',
+                'subjects' => collect($group['subjects'])
+                    ->flatMap(fn (string $name) => [$name, $name.self::CBT_SUFFIX])
+                    ->values()
+                    ->all(),
+            ];
+        }
+
         return $groups;
+    }
+
+    /**
+     * A class's group, as a school that runs CBT for every subject has it:
+     * the CBT version for JSS and SS classes, the group itself otherwise.
+     */
+    public static function withCbt(?string $group, bool $cbt): ?string
+    {
+        if (! $cbt || $group === null || str_ends_with($group, '_cbt')) {
+            return $group;
+        }
+
+        $prefixed = collect(self::CBT_GROUP_PREFIXES)->contains(fn ($prefix) => str_starts_with($group, $prefix));
+
+        return $prefixed && isset(self::groups()[$group.'_cbt']) ? $group.'_cbt' : $group;
+    }
+
+    /**
+     * Whether a subject name is a CBT subject ("Physics CBT").
+     */
+    public static function isCbtName(?string $name): bool
+    {
+        return str_ends_with(self::normalize($name), mb_strtolower(self::CBT_SUFFIX));
     }
 
     /**
@@ -92,6 +142,37 @@ class DefaultClassSubjects
                     'aliases' => array_values(array_map('strval', (array) ($settings['aliases'] ?? []))),
                 ];
             }
+        }
+
+        // A CBT subject not in config takes its subject's category, and its
+        // subject's spellings with CBT after them ("Maths CBT"), or before
+        // ("CBT Mathematics"), or in brackets ("Mathematics (CBT)").
+        foreach ($definitions as $name => $definition) {
+            if (isset($configured[$name]) || ! str_ends_with($name, self::CBT_SUFFIX)) {
+                continue;
+            }
+
+            $base = substr($name, 0, -strlen(self::CBT_SUFFIX));
+            $baseDefinition = $definitions[$base] ?? null;
+
+            if ($baseDefinition === null) {
+                continue;
+            }
+
+            $definitions[$name] = [
+                'category' => $baseDefinition['category'],
+                'aliases' => collect([$base, ...$baseDefinition['aliases']])
+                    ->flatMap(fn (string $spelling) => [
+                        $spelling.self::CBT_SUFFIX,
+                        'CBT '.$spelling,
+                        $spelling.' (CBT)',
+                        $spelling.' - CBT',
+                    ])
+                    ->reject(fn (string $spelling) => $spelling === $name)
+                    ->unique()
+                    ->values()
+                    ->all(),
+            ];
         }
 
         return $definitions;
@@ -253,10 +334,9 @@ class DefaultClassSubjects
      */
     public static function groupForClass(SchoolClass $class): ?string
     {
-        return self::groupFor(
-            $class->name,
-            $class->academicLevel?->name,
-            $class->stream?->value,
+        return self::withCbt(
+            self::groupFor($class->name, $class->academicLevel?->name, $class->stream?->value),
+            (bool) $class->school?->cbt_subjects,
         );
     }
 
@@ -270,10 +350,12 @@ class DefaultClassSubjects
         $class = SchoolClass::query()
             ->where('school_id', $schoolId)
             ->where('name', $className)
-            ->with('academicLevel')
+            ->with(['academicLevel', 'school:id,cbt_subjects'])
             ->first();
 
-        return $class ? self::groupForClass($class) : self::groupFor($className);
+        return $class
+            ? self::groupForClass($class)
+            : self::withCbt(self::groupFor($className), (bool) School::query()->whereKey($schoolId)->value('cbt_subjects'));
     }
 
     private static function groupFromText(string $text, string $className, ?string $stream): ?string
@@ -442,7 +524,9 @@ class DefaultClassSubjects
                 if ($existing) {
                     $claimed->push($existing->id);
 
-                    if (! $existing->is_default) {
+                    // A CBT subject the school added itself stays its own,
+                    // so switching CBT subjects off again does not take it.
+                    if (! $existing->is_default && ! self::isCbtName($defaultName)) {
                         $existing->forceFill(['is_default' => true])->save();
                     }
 

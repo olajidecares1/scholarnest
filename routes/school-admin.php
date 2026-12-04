@@ -191,6 +191,8 @@ Route::name('teacher-assignments.')->group(function () {
 Route::name('class-subjects.')->group(function () {
     Route::get(R::uri('class-subjects.index'), [ClassSubjectController::class, 'index'])->name('index');
     Route::post(R::uri('class-subjects.store'), [ClassSubjectController::class, 'store'])->name('store');
+    // CBT subjects for JSS 1 to SS 3, on or off for the whole school.
+    Route::put(R::uri('class-subjects.cbt'), [ClassSubjectController::class, 'cbt'])->name('cbt');
 });
 
 Route::name('academics.')->group(function () {

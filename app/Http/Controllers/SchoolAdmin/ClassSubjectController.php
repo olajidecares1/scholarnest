@@ -59,9 +59,16 @@ class ClassSubjectController extends Controller
             )
             : collect();
 
+        // CBT subjects only for a school that runs them, except one this
+        // class already offers: hidden, it would be unticked on save.
+        $offeredIds = SubjectOffering::where('school_id', $school->id)->where('class_name', $className)->pluck('subject_id');
+
         $catalogue = Subject::orderBy('name')
             ->whereNotIn('id', $defaultSubjects->pluck('id'))
             ->get()
+            ->filter(fn (Subject $subject) => $school->cbt_subjects
+                || ! DefaultClassSubjects::isCbtName($subject->name)
+                || $offeredIds->contains($subject->id))
             ->groupBy(fn (Subject $subject) => $subject->category->value);
 
         return view('school-admin.class-subjects.index', [
@@ -72,7 +79,33 @@ class ClassSubjectController extends Controller
             'defaultSubjects' => $defaultSubjects,
             'defaultGroupLabel' => DefaultClassSubjects::labelForGroup($group),
             'categoryOptions' => SubjectCategory::cases(),
+            'cbtSubjects' => (bool) $school->cbt_subjects,
         ]);
+    }
+
+    /**
+     * CBT subjects for JSS 1 to SS 3, on or off for the whole school.
+     *
+     * On: every JSS and SS class takes a CBT subject straight after each of
+     * its subjects ("Mathematics CBT" after "Mathematics"), on the score
+     * sheets of this session's examinations too. Off: they come off again,
+     * except from an examination where a mark has already been entered in
+     * one, so no score is ever lost. See DefaultClassSubjects::withCbt().
+     */
+    public function cbt(Request $request): RedirectResponse
+    {
+        $school = $request->user()->school;
+        $enabled = $request->validate(['enabled' => ['required', 'boolean']])['enabled'];
+        $enabled = filter_var($enabled, FILTER_VALIDATE_BOOLEAN);
+
+        DefaultAcademicStructure::seedFor($school);
+
+        $school->forceFill(['cbt_subjects' => $enabled])->save();
+        DefaultClassSubjects::ensureFor($school->fresh());
+
+        return back()->with('status', $enabled
+            ? 'CBT subjects are on. Every JSS and SS class now has a CBT subject after each of its subjects.'
+            : 'CBT subjects are off. They have been taken off JSS and SS classes, except where marks were already entered.');
     }
 
     public function store(Request $request): RedirectResponse

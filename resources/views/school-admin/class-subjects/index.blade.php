@@ -6,6 +6,36 @@
             </div>
         @endif
 
+        {{-- CBT subjects for JSS 1 to SS 3, for the whole school. See
+             ClassSubjectController::cbt(). --}}
+        <form method="POST" action="{{ route('class-subjects.cbt') }}" class="flex flex-col gap-3 rounded-[5px] border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800 sm:flex-row sm:items-center lg:rounded-[10px]" data-cbt-subjects>
+            @csrf
+            @method('PUT')
+            <input type="hidden" name="enabled" value="{{ $cbtSubjects ? '0' : '1' }}">
+            <div class="min-w-0 flex-1">
+                <p class="flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-white">
+                    CBT subjects
+                    <span @class([
+                        'rounded-full px-2 py-0.5 text-[11px] font-semibold',
+                        'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300' => $cbtSubjects,
+                        'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300' => ! $cbtSubjects,
+                    ])>{{ $cbtSubjects ? 'On' : 'Off' }}</span>
+                </p>
+                <small class="mt-1 block text-xs text-gray-600 dark:text-gray-300">
+                    For a school that runs CBT in every subject: JSS 1 to SS 3 get a CBT subject straight after each of their subjects (Mathematics, Mathematics CBT, Physics, Physics CBT…), on the score sheets and report cards. A CBT subject with no mark is left off the report card.
+                </small>
+            </div>
+            <button
+                type="submit"
+                onclick="return confirm({{ \Illuminate\Support\Js::from($cbtSubjects ? 'Turn CBT subjects off? They will be taken off JSS and SS classes, except where marks have already been entered.' : 'Turn CBT subjects on? Every JSS and SS class will get a CBT subject after each of its subjects.') }})"
+                @class([
+                    'shrink-0 rounded-[8px] px-4 py-2 text-sm font-semibold',
+                    'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200' => $cbtSubjects,
+                    'bg-primary-600 text-white hover:bg-primary-700' => ! $cbtSubjects,
+                ])
+            >{{ $cbtSubjects ? 'Turn off' : 'Turn on CBT subjects' }}</button>
+        </form>
+
         <div class="rounded-[5px] border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800 lg:rounded-[10px]">
             <form method="GET" class="max-w-xs">
                 <label class="field-label">Class</label>
