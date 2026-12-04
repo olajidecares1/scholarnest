@@ -224,7 +224,8 @@
                     <tr>
                         <th class="w-12 whitespace-nowrap px-4 py-3 font-semibold">S/N</th>
                         <th class="px-6 py-3 font-semibold">Student / Pupil</th>
-                        <th class="px-4 py-3 font-semibold">Test / {{ $subject->testMaxScore() }}</th>
+                        {{-- A CBT subject has no test part: its 60 is all the CBT. --}}
+                        <th class="px-4 py-3 font-semibold">{{ $subject->testMaxScore() > 0 ? 'Test / '.$subject->testMaxScore() : 'Test' }}</th>
                         <th class="px-4 py-3 font-semibold">Exam / {{ $subject->examMaxScore() }}</th>
                         <th class="px-4 py-3 font-semibold">Total / {{ (int) $subject->max_score }}</th>
                         <th class="px-4 py-3 font-semibold">%</th>
@@ -247,16 +248,20 @@
                             </td>
 
                             <td class="score-input px-4 py-3">
-                                <input
-                                    type="number"
-                                    name="test_scores[{{ $student->id }}]"
-                                    x-model.number="test"
-                                    min="0"
-                                    max="{{ $subject->testMaxScore() }}"
-                                    step="0.01"
-                                    class="w-24"
-                                    aria-label="Test score for {{ $student->fullName() }}"
-                                >
+                                @if ($subject->testMaxScore() > 0)
+                                    <input
+                                        type="number"
+                                        name="test_scores[{{ $student->id }}]"
+                                        x-model.number="test"
+                                        min="0"
+                                        max="{{ $subject->testMaxScore() }}"
+                                        step="0.01"
+                                        class="w-24"
+                                        aria-label="Test score for {{ $student->fullName() }}"
+                                    >
+                                @else
+                                    <span class="text-gray-400 dark:text-gray-500" title="A CBT subject has no test part">—</span>
+                                @endif
                             </td>
 
                             <td class="score-input px-4 py-3">

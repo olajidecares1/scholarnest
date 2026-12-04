@@ -110,7 +110,7 @@ class ExaminationController extends Controller
             ],
         ]);
 
-        $examination->subjects()->create([...$validated, 'max_score' => 100]);
+        $examination->subjects()->create([...$validated, 'max_score' => ExaminationSubject::defaultMaxFor((string) $validated['name'])]);
 
         return back()->with('status', "{$validated['name']} was added to {$examination->name}.");
     }
@@ -256,7 +256,7 @@ class ExaminationController extends Controller
             );
 
             foreach ($subjects as $name) {
-                $examination->subjects()->firstOrCreate(['name' => $name], ['max_score' => 100]);
+                $examination->subjects()->firstOrCreate(['name' => $name], ['max_score' => ExaminationSubject::defaultMaxFor($name)]);
             }
 
             return $examination;

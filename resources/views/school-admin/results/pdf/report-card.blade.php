@@ -85,9 +85,12 @@
     $cellPad = $tighter ? '1px' : ($tight ? '2px' : '3px');
     $remarkPad = $tight ? '3px 6px' : '6px';
 
-    $testMaxLabel = $subjects->first()?->testMaxScore() ?? 40;
-    $examMaxLabel = $subjects->first()?->examMaxScore() ?? 60;
-    $subjectMaxLabel = $subjects->first()?->max_score ?? 100;
+    // The column headings follow an ordinary subject: a CBT subject (out of
+    // 60, no test part) has its own row, not the headings.
+    $headingSubject = $subjects->first(fn ($subject) => $subject->testMaxScore() > 0) ?? $subjects->first();
+    $testMaxLabel = $headingSubject?->testMaxScore() ?? 40;
+    $examMaxLabel = $headingSubject?->examMaxScore() ?? 60;
+    $subjectMaxLabel = $headingSubject?->max_score ?? 100;
 
     $overallGrade = $summary['average'] === null ? 'N/A' : \App\Models\GradeBand::resolve($school, $summary['average']);
     $overallDescription = $summary['average'] === null ? null : \App\Models\GradeBand::describe($school, $summary['average']);
@@ -624,8 +627,17 @@
                      card already drew it. The printed one was inheriting the
                      .bar rule's white and quietly disagreeing with the preview
                      a School Admin had approved. 7.19:1 against the navy. --}}
-                <td class="bar" style="text-align: center; letter-spacing: 1px; color: {{ $brandAccent }};">
-                    {{ $footerMotto ?: $school->name }}
+                {{-- "Powered by AkademicNest.com" at the right end of the
+                     bar, with a cell as wide on the left, so the motto stays
+                     centred and the bar no taller: the card stays one page. --}}
+                <td class="bar" style="padding: 0; color: {{ $brandAccent }};">
+                    <table style="width: 100%; border-collapse: collapse;">
+                        <tr>
+                            <td style="width: 110px; border: none; padding: 5px 8px;"></td>
+                            <td style="border: none; padding: 5px 8px; text-align: center; letter-spacing: 1px; color: {{ $brandAccent }};">{{ $footerMotto ?: $school->name }}</td>
+                            <td style="width: 110px; border: none; padding: 5px 8px; text-align: right; font-size: 6.5px; font-weight: normal; letter-spacing: 0.2px; text-transform: none; color: #cbd5e1; white-space: nowrap;" data-powered-by>Powered by AkademicNest.com</td>
+                        </tr>
+                    </table>
                 </td>
             </tr>
         </table>
@@ -655,6 +667,8 @@
                     {{ ($sessionSummary['basis'] ?? 'terms_taken') === 'all_terms' ? 'divided by three terms' : 'the average of the terms with results' }},
                     graded on the school's grading scale shown on the term card.
                 </div>
+
+                <div style="margin-top: 10px; text-align: right; font-size: 7px; color: #9ca3af;" data-powered-by>Powered by AkademicNest.com</div>
             </div>
         @endif
     </body>

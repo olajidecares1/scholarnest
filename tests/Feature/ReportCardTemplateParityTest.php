@@ -171,3 +171,10 @@ test('both cards print the position only when the class shows positions', functi
         expect($html)->toContain('3rd');
     }
 });
+
+test('both cards say Powered by AkademicNest.com along the foot', function () {
+    foreach (reportCardFaces($this->school) as $html) {
+        expect($html)->toContain('data-powered-by')
+            ->and($html)->toContain('Powered by AkademicNest.com');
+    }
+});

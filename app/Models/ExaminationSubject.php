@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\DefaultClassSubjects;
 use App\Support\HasUuidRouteKey;
 use Database\Factories\ExaminationSubjectFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -47,8 +48,24 @@ class ExaminationSubject extends Model
      * Test/Exam split consistent even for legacy subjects whose max_score
      * isn't exactly 100, without touching any already-saved scores.
      */
+    /**
+     * A CBT subject is marked out of 60, all of it the CBT (the examination
+     * column), with no test part: see App\Services\CbtScoreToScoreSheet.
+     */
+    public const CBT_MAX_SCORE = 60;
+
+    /** What a new score-sheet subject of this name is marked out of. */
+    public static function defaultMaxFor(string $name): int
+    {
+        return DefaultClassSubjects::isCbtName($name) ? self::CBT_MAX_SCORE : 100;
+    }
+
     public function testMaxScore(): int
     {
+        if (DefaultClassSubjects::isCbtName($this->name)) {
+            return 0;
+        }
+
         return (int) round($this->max_score * 0.4);
     }
 

@@ -11,9 +11,10 @@ use App\Models\ExaminationSubject;
  * A CBT result, straight onto the report card.
  *
  * A test for "Mathematics" set for JSS 1 fills in each student's mark for
- * "Mathematics CBT" on JSS 1's score sheet for the current term: the
- * examination column, out of 60 (the exam's share of a subject's 100; the
- * test column, out of 40, is left for the teacher). 80% in the CBT is 48/60.
+ * "Mathematics CBT" on JSS 1's score sheet for the current term. A CBT
+ * subject is marked out of 60, all of it the CBT, in the examination column
+ * (ExaminationSubject::CBT_MAX_SCORE): 80% in the CBT is 48/60, which the
+ * report card shows as 80%.
  *
  * It goes to the CBT subject only, never the subject itself, so a CBT can
  * never overwrite a written examination mark. A class with no CBT subject for
@@ -59,8 +60,12 @@ class CbtScoreToScoreSheet
         }
 
         $exam = (float) round(((float) $attempt->score) * $subject->examMaxScore() / 100);
-        $existing = $subject->scores()->where('student_id', $attempt->student_id)->first();
-        $test = $existing?->test_score;
+
+        // A CBT subject has no test part (ExaminationSubject::testMaxScore());
+        // one marked the old way, out of 100, keeps the teacher's test mark.
+        $test = $subject->testMaxScore() > 0
+            ? $subject->scores()->where('student_id', $attempt->student_id)->value('test_score')
+            : null;
 
         $subject->scores()->updateOrCreate(
             ['student_id' => $attempt->student_id],

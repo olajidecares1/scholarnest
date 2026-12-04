@@ -50,9 +50,12 @@
     $signSpace = $tighter ? 26 : ($tight ? 36 : 46);
     $stackGap = $tighter ? 'space-y-1' : ($tight ? 'space-y-1.5' : 'space-y-2.5');
 
-    $testMaxLabel = $subjects->first()?->testMaxScore() ?? 40;
-    $examMaxLabel = $subjects->first()?->examMaxScore() ?? 60;
-    $subjectMaxLabel = $subjects->first()?->max_score ?? 100;
+    // The column headings follow an ordinary subject: a CBT subject (out of
+    // 60, no test part) has its own row, not the headings.
+    $headingSubject = $subjects->first(fn ($subject) => $subject->testMaxScore() > 0) ?? $subjects->first();
+    $testMaxLabel = $headingSubject?->testMaxScore() ?? 40;
+    $examMaxLabel = $headingSubject?->examMaxScore() ?? 60;
+    $subjectMaxLabel = $headingSubject?->max_score ?? 100;
 
     $overallGrade = $summary['average'] === null ? 'N/A' : \App\Models\GradeBand::resolve($school, $summary['average']);
     $overallDescription = $summary['average'] === null ? null : \App\Models\GradeBand::describe($school, $summary['average']);
@@ -681,8 +684,12 @@
         </div>
 
         {{-- The motto along the foot: gold on navy, as the reference has it. --}}
-        <div class="shrink-0 py-1.5 text-center text-[8.5px] font-bold uppercase tracking-widest" style="color: {{ $brandAccent }}; background-color: {{ $brandSecondary }};">
-            {{ $footerMotto ?: $school->name }}
+        {{-- "Powered by AkademicNest.com" at the right end, with a space as
+             wide on the left so the motto stays centred, as on the PDF. --}}
+        <div class="flex shrink-0 items-center py-1.5" style="color: {{ $brandAccent }}; background-color: {{ $brandSecondary }};">
+            <span class="w-[110px] shrink-0" aria-hidden="true"></span>
+            <span class="min-w-0 flex-1 text-center text-[8.5px] font-bold uppercase tracking-widest">{{ $footerMotto ?: $school->name }}</span>
+            <span class="w-[110px] shrink-0 whitespace-nowrap pr-2 text-right text-[6.5px] tracking-normal text-slate-300" data-powered-by>Powered by AkademicNest.com</span>
         </div>
     </div>
 </div>

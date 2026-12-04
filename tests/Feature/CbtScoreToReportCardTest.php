@@ -119,18 +119,19 @@ test('when the time runs out with the page closed, the test is handed in and the
         ->and((float) cbtMark($this)->exam_score)->toBe(24.0);
 });
 
-test('a test mark the teacher already entered for the CBT subject is kept beside it', function () {
-    sitCbt($this, []);
+test('a CBT subject is out of 60 with no test part, so 48/60 is 80% and an A on the report card', function () {
+    sitCbt($this, ['A', 'A', 'A', 'A', 'B']);
+
     $mark = cbtMark($this);
-    $mark->update(['test_score' => 30, 'score' => 30 + (float) $mark->exam_score]);
+    expect($mark->subject->max_score)->toBe(60)
+        ->and($mark->subject->testMaxScore())->toBe(0)
+        ->and($mark->subject->examMaxScore())->toBe(60)
+        ->and($mark->percentage())->toBe(80.0)
+        ->and($mark->grade())->toBe('A');
 
-    // Marked again after the teacher corrects an answer: 1 of 5 right now.
-    $this->actingAs($this->teacher, 'staff')->putJson(
-        route('staff.cbt.tests.questions.answer', [$this->school, $this->test, $this->questions[0]]),
-        ['option' => $this->questions[0]->options->firstWhere('label', 'A')->id],
-    );
-
-    expect((float) cbtMark($this)->test_score)->toBe(30.0);
+    // The written paper is still out of 100, 40 and 60.
+    $written = ExaminationSubject::where('examination_id', $mark->subject->examination_id)->where('name', 'Mathematics')->sole();
+    expect($written->max_score)->toBe(100)->and($written->testMaxScore())->toBe(40);
 });
 
 test('a corrected answer key updates the report card too', function () {
@@ -178,4 +179,18 @@ test('the job that hands in closed pages runs every minute', function () {
 
     expect($event)->not->toBeNull()
         ->and($event->expression)->toBe('* * * * *');
+});
+
+test('CBT subjects already on a score sheet at 100 are put at 60, unless they hold marks that do not fit', function () {
+    $examination = Examination::factory()->create(['school_id' => $this->school->id, 'class_name' => 'JSS 3', 'session' => '2026/2027', 'term' => ExamTerm::First]);
+    $plain = ExaminationSubject::factory()->create(['examination_id' => $examination->id, 'name' => 'Physics CBT', 'max_score' => 100]);
+    $own = ExaminationSubject::factory()->create(['examination_id' => $examination->id, 'name' => 'Chemistry CBT', 'max_score' => 100]);
+    ExaminationScore::factory()->create(['examination_subject_id' => $own->id, 'student_id' => $this->student->id, 'test_score' => 30, 'exam_score' => 50, 'score' => 80]);
+    $paper = ExaminationSubject::factory()->create(['examination_id' => $examination->id, 'name' => 'Physics', 'max_score' => 100]);
+
+    (require database_path('migrations/2026_12_04_160000_cbt_subjects_out_of_60.php'))->up();
+
+    expect($plain->fresh()->max_score)->toBe(60)
+        ->and($own->fresh()->max_score)->toBe(100)
+        ->and($paper->fresh()->max_score)->toBe(100);
 });

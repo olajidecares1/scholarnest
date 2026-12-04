@@ -66,7 +66,7 @@ class ExaminationSubjectSync
                 $already = $existing->contains(fn (ExaminationSubject $subject) => DefaultClassSubjects::sameSubject($subject->name, $name, $group));
 
                 if (! $already) {
-                    $examination->subjects()->firstOrCreate(['name' => $name], ['max_score' => 100]);
+                    $examination->subjects()->firstOrCreate(['name' => $name], ['max_score' => ExaminationSubject::defaultMaxFor($name)]);
                     $added++;
                 }
             }
