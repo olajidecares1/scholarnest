@@ -57,6 +57,19 @@ class SecurityHeaders
         $response->headers->set('X-Frame-Options', 'DENY');
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
 
+        // A page this site opens on another site (WhatsApp, a payment page)
+        // gets no handle back to this one, and no other site's page can reach
+        // into a window of this site it opened.
+        $response->headers->set('Cross-Origin-Opener-Policy', 'same-origin');
+
+        // PHP names itself and its version (X-Powered-By: PHP/8.3.x) on every
+        // response unless told not to: a free hint for anyone looking for a
+        // known hole in that version.
+        if (! headers_sent()) {
+            header_remove('X-Powered-By');
+        }
+        $response->headers->remove('X-Powered-By');
+
         // Nothing in this application uses a camera, a microphone or a
         // location, so nothing embedded in it should be able to ask.
         $response->headers->set(

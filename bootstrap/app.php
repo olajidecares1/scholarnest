@@ -29,6 +29,7 @@ use App\Http\Middleware\RejectBotSubmissions;
 use App\Http\Middleware\ResolveTenantFromCustomDomain;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\TrackPageView;
+use App\Http\Middleware\UseVisitorAddress;
 use App\Http\Middleware\ValidateBasicPortalToken;
 use App\Http\Middleware\ValidateSchoolPortalToken;
 use App\Models\School;
@@ -126,6 +127,10 @@ return Application::configure(basePath: dirname(__DIR__))
             // array_unique in getGlobalMiddleware keeps this copy and drops the
             // default one, so it still runs exactly once.
             TrustProxies::class,
+
+            // The visitor's own address in $request->ip(), not Cloudflare's,
+            // so every limit counts per visitor. See the class.
+            UseVisitorAddress::class,
 
             // Straight after the visitor's address is known: a blocked
             // address, a hacking tool or a scanner is turned away before

@@ -59,7 +59,7 @@
         @unless ($locationsOn)
             <div class="flex items-start gap-3 rounded-[10px] border border-gray-200 bg-white p-4 text-sm text-gray-700 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300" data-locations-off>
                 <i class="fa-solid fa-map-location-dot mt-0.5 text-gray-400" aria-hidden="true"></i>
-                <small class="block">Locations are off: approximate places (city, state, network) appear beside addresses once a free MaxMind account is connected. Add MAXMIND_ACCOUNT_ID and MAXMIND_LICENSE_KEY in Laravel Cloud, and <span class="font-mono">php artisan security:geoip-update</span> to the build commands.</small>
+                <small class="block">Locations are not on yet: approximate places (city, state, network) appear beside addresses after the next deploy, which fetches the free location database by itself. Nothing to set up. If it still shows after a deploy, add <span class="font-mono">php artisan security:geoip-update</span> as the last build command in Laravel Cloud.</small>
             </div>
         @endunless
 
@@ -160,5 +160,12 @@
                 @endif
             </div>
         </div>
+
+        {{-- DB-IP's licence (CC BY 4.0) asks for this credit wherever its places are shown. --}}
+        @if ($locationCredit)
+            <small class="block text-right text-[11px] text-gray-400" data-location-credit>
+                Places: <a href="{{ $locationCredit['url'] }}" target="_blank" rel="noopener noreferrer" class="underline hover:text-gray-600">{{ $locationCredit['text'] }}</a>
+            </small>
+        @endif
     </div>
 </x-super-admin-layout>

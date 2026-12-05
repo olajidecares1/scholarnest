@@ -19,6 +19,7 @@ use App\Notifications\SubscriptionRejectedNotification;
 use App\Notifications\SubscriptionTopUpRejectedNotification;
 use App\Services\Mail\SubscriptionEmails;
 use App\Services\Mail\TransactionalMailer;
+use App\Support\SpreadsheetCell;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -185,7 +186,7 @@ class SubscriptionApprovalController extends Controller
             fputcsv($handle, ['School', 'Plan', 'Billing Cycle', 'Amount', 'Payment Method', 'Status', 'Reference', 'Requested On']);
 
             foreach ($subscriptions as $subscription) {
-                fputcsv($handle, [
+                fputcsv($handle, SpreadsheetCell::row([
                     $subscription->school->name,
                     $subscription->plan->name,
                     $subscription->billing_cycle->label(),
@@ -194,7 +195,7 @@ class SubscriptionApprovalController extends Controller
                     $subscription->status->label(),
                     $subscription->reference,
                     $subscription->created_at->format('Y-m-d H:i'),
-                ]);
+                ]));
             }
 
             fclose($handle);

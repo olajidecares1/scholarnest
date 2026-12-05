@@ -7,8 +7,10 @@ use App\Models\BlockedIp;
 use App\Models\SecurityEvent;
 use App\Models\User;
 use App\Notifications\SecurityAlertNotification;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Route;
 
 /**
  * Suspicious activity: recorded for the Super Admin's Security page, and the
@@ -251,4 +253,24 @@ test('old events are cleared after 90 days', function () {
 
     $this->artisan('security:prune')->assertSuccessful();
     expect(SecurityEvent::count())->toBe(0);
+});
+
+test('behind Cloudflare every limit counts the visitor\'s own address, not Cloudflare\'s', function () {
+    Route::middleware('web')->get('/__visitor-address', fn (Request $request) => $request->ip().'|'.($request->secure() ? 'https' : 'http'));
+
+    // Through Cloudflare and the load balancer: the visitor's address, and https still counts.
+    $this->withServerVariables([
+        'REMOTE_ADDR' => '127.0.0.1',
+        'HTTP_X_FORWARDED_FOR' => '6.6.6.6, 102.89.34.10, 172.70.100.20',
+        'HTTP_X_FORWARDED_PROTO' => 'https',
+        'HTTP_CF_CONNECTING_IP' => '102.89.34.10',
+    ])->get('https://localhost/__visitor-address')->assertOk()->assertSeeText('102.89.34.10|https');
+
+    // Not from Cloudflare: a CF-Connecting-IP header the visitor made up is ignored.
+    $this->withServerVariables([
+        'REMOTE_ADDR' => '127.0.0.1',
+        'HTTP_X_FORWARDED_FOR' => '41.58.9.9',
+        'HTTP_X_FORWARDED_PROTO' => 'https',
+        'HTTP_CF_CONNECTING_IP' => '8.8.8.8',
+    ])->get('https://localhost/__visitor-address')->assertOk()->assertSeeText('41.58.9.9|https');
 });

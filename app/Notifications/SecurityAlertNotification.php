@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\SecurityEvent;
+use App\Services\Security\IpLocation;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
@@ -36,7 +37,8 @@ class SecurityAlertNotification extends Notification
         }
 
         if ($this->event->location) {
-            $mail->line('Roughly where: '.$this->event->location);
+            $credit = IpLocation::attribution();
+            $mail->line('Roughly where: '.$this->event->location.($credit ? " ({$credit['text']}, {$credit['url']})" : ''));
         }
 
         if ($this->event->path) {

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Student;
 
 use App\Http\Controllers\Controller;
 use App\Models\CbtTestAttempt;
+use App\Models\CbtTestQuestion;
 use App\Models\CbtTestQuestionOption;
 use App\Models\School;
 use App\Services\CbtScoreToScoreSheet;
@@ -56,16 +57,28 @@ class SchoolTestAttemptController extends Controller
         }
 
         $validated = $request->validate([
-            'cbt_test_question_id' => ['required', 'integer', 'exists:cbt_test_questions,id'],
-            'cbt_test_question_option_id' => ['nullable', 'integer', 'exists:cbt_test_question_options,id'],
+            'cbt_test_question_id' => ['required', 'integer'],
+            'cbt_test_question_option_id' => ['nullable', 'integer'],
         ]);
 
-        $option = $validated['cbt_test_question_option_id'] ?? null
-            ? CbtTestQuestionOption::find($validated['cbt_test_question_option_id'])
+        // The question must be one of THIS test's questions, and the option
+        // one of that question's own options. Without this a crafted request
+        // could answer with another question's right option and be marked
+        // correct, and that mark goes to the report card.
+        $question = CbtTestQuestion::query()
+            ->where('cbt_test_id', $attempt->cbt_test_id)
+            ->find($validated['cbt_test_question_id']);
+
+        abort_if($question === null, 422, 'That question is not part of this test.');
+
+        $option = filled($validated['cbt_test_question_option_id'] ?? null)
+            ? CbtTestQuestionOption::query()->where('cbt_test_question_id', $question->id)->find($validated['cbt_test_question_option_id'])
             : null;
 
+        abort_if(filled($validated['cbt_test_question_option_id'] ?? null) && $option === null, 422, 'That answer does not belong to this question.');
+
         $attempt->answers()->updateOrCreate(
-            ['cbt_test_question_id' => $validated['cbt_test_question_id']],
+            ['cbt_test_question_id' => $question->id],
             ['cbt_test_question_option_id' => $option?->id, 'is_correct' => (bool) $option?->is_correct],
         );
 

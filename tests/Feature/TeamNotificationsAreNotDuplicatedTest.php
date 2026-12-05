@@ -143,6 +143,7 @@ test('two different schools each get their own notification', function () {
     $this->post(route('register'), registrationPayload('School ABC', 'a@abc.test'))->assertRedirect();
 
     auth()->logout();
+    test()->flushSession();
 
     $this->post(route('register'), registrationPayload('School XYZ', 'b@xyz.test'))->assertRedirect();
 
@@ -173,6 +174,7 @@ test('the team holds one registration notification, and it reaches the dashboard
     $this->post(route('register'), registrationPayload('School ABC'))->assertRedirect();
 
     auth()->logout();
+    test()->flushSession();
 
     // One RECORD is the thing being asserted. The dashboard shows it in two
     // places, the bell and the activity panel, which is one notification

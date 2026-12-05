@@ -152,6 +152,18 @@ test('super admin can export subscriptions as csv', function () {
     expect($response->streamedContent())->toContain('Export Test School');
 });
 
+test('a school name made to look like a spreadsheet formula is exported as plain text', function () {
+    $school = School::factory()->create(['name' => '=HYPERLINK("http://evil.test","Click")']);
+    pendingSubscriptionForSchool($school);
+
+    $csv = $this->actingAs($this->superAdmin)
+        ->get(route('super-admin.subscriptions.export', ['tab' => 'all']))
+        ->streamedContent();
+
+    expect($csv)->toContain('"\'=HYPERLINK(')
+        ->and($csv)->not->toMatch('/(^|,)"?=HYPERLINK/m');
+});
+
 // Notifications
 
 test('a user can mark their own notification as read', function () {

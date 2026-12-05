@@ -2,6 +2,7 @@
 
 namespace App\Services\StudentImport;
 
+use App\Support\SafeZip;
 use Illuminate\Http\UploadedFile;
 use Smalot\PdfParser\Document;
 use Smalot\PdfParser\Parser as PdfParser;
@@ -121,7 +122,7 @@ class StudentImportReader
 
         try {
             $sharedStrings = $this->sharedStrings($zip);
-            $sheetXml = $zip->getFromName($this->firstSheetPath($zip));
+            $sheetXml = SafeZip::read($zip, $this->firstSheetPath($zip));
 
             if ($sheetXml === false) {
                 throw new StudentImportException('That Excel file has no worksheet we could read.');
@@ -170,7 +171,7 @@ class StudentImportReader
      */
     private function sharedStrings(ZipArchive $zip): array
     {
-        $xml = $zip->getFromName('xl/sharedStrings.xml');
+        $xml = SafeZip::read($zip, 'xl/sharedStrings.xml');
 
         if ($xml === false) {
             return [];
@@ -190,8 +191,8 @@ class StudentImportReader
 
     private function firstSheetPath(ZipArchive $zip): string
     {
-        $workbook = $zip->getFromName('xl/workbook.xml');
-        $rels = $zip->getFromName('xl/_rels/workbook.xml.rels');
+        $workbook = SafeZip::read($zip, 'xl/workbook.xml');
+        $rels = SafeZip::read($zip, 'xl/_rels/workbook.xml.rels');
 
         if ($workbook !== false && $rels !== false) {
             $book = $this->loadXml($workbook);
@@ -270,7 +271,7 @@ class StudentImportReader
             throw new StudentImportException('That Word file appears to be damaged. Please re-save it and try again.');
         }
 
-        $xml = $zip->getFromName('word/document.xml');
+        $xml = SafeZip::read($zip, 'word/document.xml');
         $zip->close();
 
         if ($xml === false) {

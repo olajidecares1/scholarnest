@@ -3,6 +3,7 @@
 namespace App\Services\DocumentExtraction;
 
 use App\Services\Uploads\UploadStorage;
+use App\Support\SafeZip;
 use DOMDocument;
 use DOMElement;
 use DOMNode;
@@ -78,7 +79,7 @@ class DocxReader
         }
 
         try {
-            $xml = $this->zip->getFromName('word/document.xml');
+            $xml = SafeZip::read($this->zip, 'word/document.xml');
 
             if ($xml === false) {
                 throw new RuntimeException('The Word document has no body.');
@@ -335,7 +336,7 @@ class DocxReader
             return null;
         }
 
-        $contents = $this->zip->getFromName($target);
+        $contents = SafeZip::read($this->zip, $target);
 
         if ($contents === false) {
             return null;
@@ -513,7 +514,7 @@ class DocxReader
     private function loadRelationships(): void
     {
         $this->relationships = [];
-        $xml = $this->zip->getFromName('word/_rels/document.xml.rels');
+        $xml = SafeZip::read($this->zip, 'word/_rels/document.xml.rels');
 
         if ($xml === false) {
             return;
@@ -538,7 +539,7 @@ class DocxReader
     private function loadNumbering(): void
     {
         $this->numbering = [];
-        $xml = $this->zip->getFromName('word/numbering.xml');
+        $xml = SafeZip::read($this->zip, 'word/numbering.xml');
 
         if ($xml === false) {
             return;
@@ -585,7 +586,7 @@ class DocxReader
     private function loadHeadingStyles(): void
     {
         $this->headingStyles = [];
-        $xml = $this->zip->getFromName('word/styles.xml');
+        $xml = SafeZip::read($this->zip, 'word/styles.xml');
 
         if ($xml === false) {
             return;

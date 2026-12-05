@@ -111,11 +111,14 @@ test('each suspicious event records the device and roughly where it came from', 
     $this->actingAs($admin)->get(route('super-admin.security.index', ['search' => 'London']))->assertSee('Scanner');
 });
 
-test('without the location databases the page says how to turn locations on', function () {
+test('without the location databases the page says they come with the next deploy', function () {
     config(['security.geoip_path' => storage_path('framework/testing/no-geoip')]);
     $admin = User::factory()->create(['role' => UserRole::SuperAdmin, 'admin_role_id' => null]);
 
-    $this->actingAs($admin)->get(route('super-admin.security.index'))->assertSee('Locations are off');
+    $this->actingAs($admin)->get(route('super-admin.security.index'))
+        ->assertSee('Locations are not on yet')
+        ->assertSee('Nothing to set up')
+        ->assertDontSee('MAXMIND_LICENSE_KEY');
     expect(app(IpLocation::class)->lookup('81.2.69.142'))->toBeNull();
 });
 
@@ -151,10 +154,120 @@ test('the databases are fetched from MaxMind with the account in the environment
     rmdir($target);
 });
 
-test('with no MaxMind account the update does nothing, and says why', function () {
-    config(['services.maxmind.account_id' => null, 'services.maxmind.license_key' => null]);
+/** A file in DB-IP's format: their Lite databases are read like MaxMind's. */
+function dbipDownload(string $edition): string
+{
+    return gzencode(file_get_contents(base_path("tests/Fixtures/geoip/{$edition}.mmdb")));
+}
+
+function freshGeoipDirectory(): string
+{
+    $target = storage_path('framework/testing/geoip-'.uniqid());
+    config(['security.geoip_path' => $target, 'services.maxmind.account_id' => null, 'services.maxmind.license_key' => null]);
+    app()->forgetInstance(IpLocation::class);
+
+    return $target;
+}
+
+function removeGeoipDirectory(string $target): void
+{
+    array_map('unlink', glob("{$target}/*") ?: []);
+    is_dir($target) && rmdir($target);
+}
+
+test('with no account at all, the free DB-IP databases are fetched, no key needed', function () {
+    $target = freshGeoipDirectory();
+    $month = now('UTC')->format('Y-m');
+
+    Http::fake([
+        "download.db-ip.com/free/dbip-city-lite-{$month}.mmdb.gz" => Http::response(dbipDownload('GeoLite2-City')),
+        "download.db-ip.com/free/dbip-asn-lite-{$month}.mmdb.gz" => Http::response(dbipDownload('GeoLite2-ASN')),
+    ]);
+
+    $this->artisan('security:geoip-update')->assertSuccessful();
+
+    expect(is_file("{$target}/dbip-city-lite.mmdb"))->toBeTrue()
+        ->and(is_file("{$target}/dbip-asn-lite.mmdb"))->toBeTrue()
+        ->and(glob("{$target}/*.gz"))->toBe([])
+        ->and(glob("{$target}/*.new"))->toBe([]);
+    Http::assertSent(fn ($request) => str_starts_with($request->url(), 'https://') && ! $request->hasHeader('Authorization'));
+
+    expect(IpLocation::source())->toBe('dbip')
+        ->and(IpLocation::attribution()['text'])->toBe('IP Geolocation by DB-IP')
+        ->and(app(IpLocation::class)->lookup('81.2.69.142')['label'])->toBe('London, England, United Kingdom')
+        ->and(app(IpLocation::class)->lookup('1.128.0.0')['network'])->toBe('Telstra Pty Ltd');
+
+    // The Security page credits DB-IP, as its licence asks.
+    $admin = User::factory()->create(['role' => UserRole::SuperAdmin, 'admin_role_id' => null]);
+    $this->actingAs($admin)->get(route('super-admin.security.index'))
+        ->assertSee('IP Geolocation by DB-IP')
+        ->assertSee('https://db-ip.com', false)
+        ->assertDontSee('Locations are not on yet');
+
+    removeGeoipDirectory($target);
+});
+
+test('early in a month, before DB-IP publishes it, last month\'s databases are used', function () {
+    $target = freshGeoipDirectory();
+    $now = now('UTC')->format('Y-m');
+    $last = now('UTC')->startOfMonth()->subMonth()->format('Y-m');
+
+    Http::fake([
+        "download.db-ip.com/free/dbip-city-lite-{$now}.mmdb.gz" => Http::response('', 404),
+        "download.db-ip.com/free/dbip-asn-lite-{$now}.mmdb.gz" => Http::response('', 404),
+        "download.db-ip.com/free/dbip-city-lite-{$last}.mmdb.gz" => Http::response(dbipDownload('GeoLite2-City')),
+        "download.db-ip.com/free/dbip-asn-lite-{$last}.mmdb.gz" => Http::response(dbipDownload('GeoLite2-ASN')),
+    ]);
+
+    $this->artisan('security:geoip-update')->assertSuccessful();
+
+    expect(app(IpLocation::class)->lookup('81.2.69.142')['city'])->toBe('London');
+
+    removeGeoipDirectory($target);
+});
+
+test('a damaged or fake download is thrown away and the working database is kept', function () {
+    $target = freshGeoipDirectory();
+    mkdir($target, 0755, true);
+    copy(base_path('tests/Fixtures/geoip/GeoLite2-City.mmdb'), "{$target}/dbip-city-lite.mmdb");
+    $before = md5_file("{$target}/dbip-city-lite.mmdb");
+
+    Http::fake(['download.db-ip.com/*' => Http::response(gzencode('<?php echo "not a database";'))]);
 
     $this->artisan('security:geoip-update')
-        ->expectsOutputToContain('No MaxMind account set')
-        ->assertSuccessful();
+        ->expectsOutputToContain('not a location database')
+        ->assertFailed();
+
+    expect(md5_file("{$target}/dbip-city-lite.mmdb"))->toBe($before)
+        ->and(glob("{$target}/*.new"))->toBe([])
+        ->and(glob("{$target}/*.gz"))->toBe([]);
+
+    removeGeoipDirectory($target);
+});
+
+test('as part of a build it runs only for production installs, and never fails the build', function () {
+    $target = freshGeoipDirectory();
+    Http::fake(['download.db-ip.com/*' => Http::response('', 500)]);
+
+    // A developer's or CI's composer install (dev packages): nothing fetched.
+    putenv('COMPOSER_DEV_MODE=1');
+    $this->artisan('security:geoip-update --build')->assertSuccessful();
+    Http::assertNothingSent();
+
+    // A production install (--no-dev): fetched, and a failure does not stop the build.
+    putenv('COMPOSER_DEV_MODE=0');
+    $this->artisan('security:geoip-update --build')->assertSuccessful();
+    Http::assertSent(fn ($request) => str_contains($request->url(), 'download.db-ip.com'));
+
+    // Run by hand, the same failure is reported as one.
+    $this->artisan('security:geoip-update')->assertFailed();
+
+    putenv('COMPOSER_DEV_MODE');
+    removeGeoipDirectory($target);
+});
+
+test('production builds fetch the databases by themselves, with no build command to add', function () {
+    $scripts = json_decode(file_get_contents(base_path('composer.json')), true)['scripts'];
+
+    expect($scripts['post-install-cmd'])->toContain('@php artisan security:geoip-update --build --ansi');
 });

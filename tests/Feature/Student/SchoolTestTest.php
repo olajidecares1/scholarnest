@@ -88,6 +88,36 @@ test('a student can start, answer, and submit a test', function () {
     expect($attempt->passed())->toBeTrue();
 });
 
+test('a student cannot score with another question\'s right answer, or answer another test\'s question', function () {
+    $test = CbtTest::factory()->create([
+        'school_id' => $this->school->id,
+        'staff_id' => $this->teacher->id,
+        'class_name' => 'JSS 1',
+        'status' => CbtTestStatus::Published,
+    ]);
+    $question = CbtTestQuestion::factory()->create(['cbt_test_id' => $test->id]);
+    $wrong = CbtTestQuestionOption::factory()->create(['cbt_test_question_id' => $question->id, 'is_correct' => false]);
+    CbtTestQuestionOption::factory()->create(['cbt_test_question_id' => $question->id, 'is_correct' => true]);
+
+    // The right answer to a question in some other test.
+    $otherTest = CbtTest::factory()->create(['school_id' => $this->school->id, 'staff_id' => $this->teacher->id, 'class_name' => 'JSS 1', 'status' => CbtTestStatus::Published]);
+    $otherQuestion = CbtTestQuestion::factory()->create(['cbt_test_id' => $otherTest->id]);
+    $otherRight = CbtTestQuestionOption::factory()->create(['cbt_test_question_id' => $otherQuestion->id, 'is_correct' => true]);
+
+    $this->actingAs($this->student, 'student')->post(route('student.tests.start', [$this->school, $test]));
+    $attempt = CbtTestAttempt::where('student_id', $this->student->id)->where('cbt_test_id', $test->id)->firstOrFail();
+    $answer = fn (array $data) => $this->actingAs($this->student, 'student')->postJson(route('student.tests.attempts.answer', [$this->school, $attempt]), $data);
+
+    $answer(['cbt_test_question_id' => $question->id, 'cbt_test_question_option_id' => $otherRight->id])->assertStatus(422);
+    $answer(['cbt_test_question_id' => $otherQuestion->id, 'cbt_test_question_option_id' => $otherRight->id])->assertStatus(422);
+    $answer(['cbt_test_question_id' => $question->id, 'cbt_test_question_option_id' => $wrong->id])->assertOk();
+
+    $this->actingAs($this->student, 'student')->post(route('student.tests.attempts.submit', [$this->school, $attempt]));
+
+    expect($attempt->answers()->count())->toBe(1)
+        ->and((float) $attempt->refresh()->score)->toBe(0.0);
+});
+
 test('a student cannot start a test outside their class', function () {
     $test = CbtTest::factory()->create([
         'school_id' => $this->school->id,

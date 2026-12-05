@@ -249,3 +249,39 @@ This was a first pass. These have still not been looked at:
 Also outstanding from finding 6: roughly twenty checks of a different shape,
 "these two records belong to the same school as each other" rather than "this
 record is mine". That is a second rule and wants its own thinking.
+
+---
+
+# Second audit, 5 December 2026
+
+The whole application was checked again: dependencies, configuration, every
+public form and route, raw database queries, output escaping, uploads,
+exports, tenant isolation and the newer features (CBT, broadcast, security
+monitoring). What was found, and what was done:
+
+| Finding | Severity | Fix |
+| --- | --- | --- |
+| `laravel/framework` 12.64 had 25 published advisories, one critical (API token authentication bypass), plus mass-assignment and signed-URL bypasses. Symfony HTTP components, `league/commonmark` and `league/flysystem` had 20 more. | critical | Upgraded to Laravel 12.75 and the patched Symfony 7.4, CommonMark and Flysystem releases. `composer.json` now requires `^12.75`. |
+| `axios` (shipped to every browser) and build tools had high/critical npm advisories. | high | `npm audit fix`: 0 vulnerabilities. |
+| A pupil sitting a school CBT test could send another question's correct option and be marked right; the score goes to the report card. | high | The question must belong to the attempt's test and the option to that question (as practice CBT already checked). Test added. |
+| Behind Cloudflare, `$request->ip()` could be Cloudflare's shared address, so every sign-in and PIN limit counted strangers together. | medium | `UseVisitorAddress` middleware: the visitor's address (CF-Connecting-IP, only when the request really came from Cloudflare). |
+| Super Admin subscriptions CSV: a school named `=HYPERLINK(...)` ran as a formula in Excel. | medium | `SpreadsheetCell` escapes formula cells in every CSV export. |
+| A small .docx/.xlsx could unpack to gigabytes and exhaust memory (zip bomb). | medium | `SafeZip` checks the unpacked size and stops reading at 64 MB. |
+| Laravel's `/storage/{path}` route for private files was registered though never used. | low | `serve` off for the private disk: the route no longer exists. |
+| CBT answer key update built SQL from a number. | low (was cast to int) | Two plain parameterised updates. |
+| No Cross-Origin-Opener-Policy; PHP version announced in `X-Powered-By`. | low | COOP `same-origin` added, `X-Powered-By` removed. |
+
+Checked and already correct: no `$guarded = []` models or `$request->all()`
+writes; every `{!! !!}` is static, whitelisted or escaped; dompdf has remote
+fetching and PHP off; uploads are re-encoded or content-checked and served
+with `nosniff` and a sandbox CSP; every login has per-account and per-address
+limits plus SecurityMonitor's blocks; sessions are regenerated on sign-in;
+production refuses to run with debug on or insecure session cookies; webhooks
+are HMAC-verified.
+
+Still recommended (not done, they change how people sign in):
+
+- **A one-time code by email for Super Admin sign-in on a new device.** Needs
+  working outgoing mail first, or it locks the owner out.
+- **A stricter Content Security Policy** (no `unsafe-inline`/`unsafe-eval`).
+  Needs Alpine's CSP build and every inline script moved to files.

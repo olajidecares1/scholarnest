@@ -16,6 +16,8 @@ test('every response carries the headers a browser needs to defend itself', func
         ->and($response->headers->get('X-Frame-Options'))->toBe('DENY')
         ->and($response->headers->get('Referrer-Policy'))->toBe('strict-origin-when-cross-origin')
         ->and($response->headers->get('Permissions-Policy'))->toContain('camera=()')
+        ->and($response->headers->get('Cross-Origin-Opener-Policy'))->toBe('same-origin')
+        ->and($response->headers->has('X-Powered-By'))->toBeFalse()
         ->and($response->headers->get('Content-Security-Policy'))->not->toBeNull();
 });
 

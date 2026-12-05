@@ -63,7 +63,11 @@ $privateDisk = env('PRIVATE_FILESYSTEM_DRIVER', 'local') === 's3'
     : [
         'driver' => 'local',
         'root' => storage_path('app/private'),
-        'serve' => true,
+        // Off: private files (photographs, signatures, receipts, documents)
+        // are only ever handed out by the controllers that check who is
+        // asking. Laravel's own /storage/{path} route for this disk is never
+        // used by the app, so it is not registered at all.
+        'serve' => false,
         'throw' => false,
         'report' => false,
     ];

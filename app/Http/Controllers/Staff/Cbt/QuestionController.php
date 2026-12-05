@@ -88,13 +88,16 @@ class QuestionController extends Controller
         ])['option'];
 
         $remarked = DB::transaction(function () use ($question, $optionId, $test) {
-            $question->options()->update(['is_correct' => DB::raw('CASE WHEN id = '.$optionId.' THEN 1 ELSE 0 END')]);
+            // Two plain updates rather than SQL built from the option number.
+            $question->options()->whereKeyNot($optionId)->update(['is_correct' => false]);
+            $question->options()->whereKey($optionId)->update(['is_correct' => true]);
             $question->update(['needs_review' => false, 'review_notes' => null]);
 
             // Answers already given to this question, marked again.
-            CbtTestAttemptAnswer::query()
-                ->where('cbt_test_question_id', $question->id)
-                ->update(['is_correct' => DB::raw('CASE WHEN cbt_test_question_option_id = '.$optionId.' THEN 1 ELSE 0 END')]);
+            $answers = CbtTestAttemptAnswer::query()->where('cbt_test_question_id', $question->id);
+            (clone $answers)->where(fn ($query) => $query->where('cbt_test_question_option_id', '!=', $optionId)->orWhereNull('cbt_test_question_option_id'))
+                ->update(['is_correct' => false]);
+            (clone $answers)->where('cbt_test_question_option_id', $optionId)->update(['is_correct' => true]);
 
             $submitted = $test->attempts()->whereNotNull('submitted_at')->whereHas('answers', fn ($query) => $query->where('cbt_test_question_id', $question->id))->get();
 

@@ -44,6 +44,7 @@ test('a school email can be registered again after the school is deleted', funct
     expect(User::where('email', 'school@example.com')->exists())->toBeTrue();
 
     auth()->logout();
+    test()->flushSession();
 
     // 3-4. The Super Admin deletes it.
     $this->actingAs(deletionSuperAdmin())
@@ -54,6 +55,7 @@ test('a school email can be registered again after the school is deleted', funct
         ->and(User::where('email', 'school@example.com')->exists())->toBeFalse();
 
     auth()->logout();
+    test()->flushSession();
 
     // 5-9. The same address registers a brand new school.
     registerSchoolForDeletion('school@example.com', 'Greenfield College II');
@@ -69,6 +71,7 @@ test('a school email can be registered again after the school is deleted', funct
 test('the registration is refused while the school still exists', function () {
     registerSchoolForDeletion('school@example.com');
     auth()->logout();
+    test()->flushSession();
 
     // The constraint is not being loosened, a live school still owns its
     // address, and this is the assertion that would catch it if the fix had
@@ -91,6 +94,7 @@ test('deleting a school releases every account that belonged to it', function ()
     Guardian::factory()->create(['school_id' => $school->id, 'email' => 'guardian@example.com']);
 
     auth()->logout();
+    test()->flushSession();
 
     $this->actingAs(deletionSuperAdmin())
         ->delete(route('super-admin.schools.destroy', $school), ['confirm_name' => $school->name]);
@@ -104,9 +108,11 @@ test('deleting a school releases every account that belonged to it', function ()
 test('deleting one school leaves another school\'s accounts alone', function () {
     registerSchoolForDeletion('first@example.com', 'First School');
     auth()->logout();
+    test()->flushSession();
 
     registerSchoolForDeletion('second@example.com', 'Second School');
     auth()->logout();
+    test()->flushSession();
 
     $first = School::where('name', 'First School')->firstOrFail();
 
@@ -125,6 +131,7 @@ test('a school removed by any route takes its accounts with it', function () {
     $admin = User::where('email', 'stale@example.com')->firstOrFail();
 
     auth()->logout();
+    test()->flushSession();
 
     // A query-builder delete, which fires no model events and runs none of the
     // controller's tidying. This is the case that was broken: the constraint
@@ -150,6 +157,7 @@ test('a super admin is never caught by the cascade', function () {
     $superAdmin = deletionSuperAdmin();
 
     auth()->logout();
+    test()->flushSession();
 
     $this->actingAs(deletionSuperAdmin())
         ->delete(route('super-admin.schools.destroy', $school), ['confirm_name' => $school->name]);
@@ -181,6 +189,7 @@ test('the sign-in residue of a deleted school goes with it', function () {
     ]);
 
     auth()->logout();
+    test()->flushSession();
 
     $this->actingAs(deletionSuperAdmin())
         ->delete(route('super-admin.schools.destroy', $school), ['confirm_name' => $school->name]);

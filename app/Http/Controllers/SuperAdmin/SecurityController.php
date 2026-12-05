@@ -65,6 +65,7 @@ class SecurityController extends Controller
             'yourDevice' => DeviceDetector::from($request)['label'],
             'yourLocation' => app(IpLocation::class)->lookup(SecurityMonitor::clientIp($request))['label'] ?? null,
             'locationsOn' => IpLocation::available(),
+            'locationCredit' => IpLocation::attribution(),
             'yourAddressBlockable' => SecurityMonitor::canBlock(SecurityMonitor::clientIp($request)),
             'blockingOn' => (bool) config('security.blocking', true),
             'durations' => self::DURATIONS,

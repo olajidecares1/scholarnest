@@ -12,6 +12,7 @@ use App\Models\Staff;
 use App\Models\Student;
 use App\Models\User;
 use App\Support\AcademicSession;
+use App\Support\SpreadsheetCell;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -535,8 +536,6 @@ class TermAttendance
      */
     public static function csvCell(mixed $value): string
     {
-        $value = (string) $value;
-
-        return $value !== '' && in_array($value[0], ['=', '+', '-', '@', "\t", "\r"], true) ? "'".$value : $value;
+        return (string) SpreadsheetCell::safe((string) $value);
     }
 }

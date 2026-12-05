@@ -49,7 +49,9 @@ it('keeps both application disks on the local filesystem when nothing is configu
 
     expect($disks['local']['driver'])->toBe('local')
         ->and($disks['local']['root'])->toBe(storage_path('app/private'))
-        ->and($disks['local']['serve'])->toBeTrue()
+        // Never served by Laravel's own /storage route: private files go only
+        // through the controllers that check who is asking.
+        ->and($disks['local']['serve'])->toBeFalse()
         ->and($disks['public']['driver'])->toBe('local')
         ->and($disks['public']['root'])->toBe(storage_path('app/public'))
         ->and($disks['public']['visibility'])->toBe('public');
