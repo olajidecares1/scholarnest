@@ -14,7 +14,7 @@
     // colours it falls back to are defined once, in App\Support\IdCardDesign,
     // rather than written out again in each of the four card faces.
     ['primary' => $primaryColor, 'secondary' => $secondaryColor, 'accent' => $accentColor]
-        = \App\Support\IdCardDesign::colors($template);
+        = \App\Support\IdCardDesign::colors($template, $school);
 
     $badgeColor = $isStudent ? $accentColor : $primaryColor;
     $isLandscape = $template?->orientation === \App\Enums\IdCardOrientation::Landscape;

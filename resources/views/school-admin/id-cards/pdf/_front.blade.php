@@ -10,7 +10,7 @@
     $fieldLabel = $isStudent ? 'Class' : 'Department';
     // Defined once, in App\Support\IdCardDesign, see _card.blade.php.
     ['primary' => $primaryColor, 'secondary' => $secondaryColor, 'accent' => $accentColor]
-        = \App\Support\IdCardDesign::colors($template);
+        = \App\Support\IdCardDesign::colors($template, $school);
     $badgeColor = $isStudent ? $accentColor : $primaryColor;
     $isLandscape = $template?->orientation === \App\Enums\IdCardOrientation::Landscape;
     // Set in Settings on every plan, not only by schools with a public

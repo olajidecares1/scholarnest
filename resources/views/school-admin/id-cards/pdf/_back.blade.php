@@ -3,7 +3,7 @@
     $template = $card->template;
     // Defined once, in App\Support\IdCardDesign, see _card.blade.php.
     ['primary' => $primaryColor, 'secondary' => $secondaryColor, 'accent' => $accentColor]
-        = \App\Support\IdCardDesign::colors($template);
+        = \App\Support\IdCardDesign::colors($template, $school);
 
     // Set in Settings on every plan, not only by schools with a public
     // website, see App\Support\SchoolMotto.

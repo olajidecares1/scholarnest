@@ -96,13 +96,13 @@ test('a student cannot score with another question\'s right answer, or answer an
         'status' => CbtTestStatus::Published,
     ]);
     $question = CbtTestQuestion::factory()->create(['cbt_test_id' => $test->id]);
-    $wrong = CbtTestQuestionOption::factory()->create(['cbt_test_question_id' => $question->id, 'is_correct' => false]);
-    CbtTestQuestionOption::factory()->create(['cbt_test_question_id' => $question->id, 'is_correct' => true]);
+    $wrong = CbtTestQuestionOption::factory()->create(['cbt_test_question_id' => $question->id, 'label' => 'A', 'is_correct' => false]);
+    CbtTestQuestionOption::factory()->create(['cbt_test_question_id' => $question->id, 'label' => 'B', 'is_correct' => true]);
 
     // The right answer to a question in some other test.
     $otherTest = CbtTest::factory()->create(['school_id' => $this->school->id, 'staff_id' => $this->teacher->id, 'class_name' => 'JSS 1', 'status' => CbtTestStatus::Published]);
     $otherQuestion = CbtTestQuestion::factory()->create(['cbt_test_id' => $otherTest->id]);
-    $otherRight = CbtTestQuestionOption::factory()->create(['cbt_test_question_id' => $otherQuestion->id, 'is_correct' => true]);
+    $otherRight = CbtTestQuestionOption::factory()->create(['cbt_test_question_id' => $otherQuestion->id, 'label' => 'A', 'is_correct' => true]);
 
     $this->actingAs($this->student, 'student')->post(route('student.tests.start', [$this->school, $test]));
     $attempt = CbtTestAttempt::where('student_id', $this->student->id)->where('cbt_test_id', $test->id)->firstOrFail();

@@ -3,7 +3,7 @@
     $template = $card->template;
     // Defined once, in App\Support\IdCardDesign, see _card.blade.php.
     ['primary' => $primaryColor, 'secondary' => $secondaryColor, 'accent' => $accentColor]
-        = \App\Support\IdCardDesign::colors($template);
+        = \App\Support\IdCardDesign::colors($template, $school);
 
     $isLandscape = $template?->orientation === \App\Enums\IdCardOrientation::Landscape;
     $cardWidth = $isLandscape ? '85.6mm' : '53.98mm';

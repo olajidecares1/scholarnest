@@ -39,15 +39,39 @@ final class IdCardDesign
     public const ACCENT = '#c8102e';
 
     /**
+     * The card's colours. The school's own colour (chosen once, on the Report
+     * Card Template page) takes the navy's place on its ID cards too, so
+     * report cards and ID cards match. A template the school gave a different
+     * colour of its own keeps that colour: only the standard navy follows.
+     *
      * @return array{primary: string, secondary: string, accent: string}
      */
-    public static function colors(?IdCardTemplate $template): array
+    public static function colors(?IdCardTemplate $template, ?School $school = null): array
     {
+        $secondary = $template?->secondary_color ?: self::SECONDARY;
+        $schoolColor = $school ? self::schoolColor($school) : null;
+
+        if ($schoolColor !== null && strtolower($secondary) === self::SECONDARY) {
+            $secondary = $schoolColor;
+        }
+
         return [
             'primary' => $template?->primary_color ?: self::PRIMARY,
-            'secondary' => $template?->secondary_color ?: self::SECONDARY,
+            'secondary' => $secondary,
             'accent' => $template?->accent_color ?: self::ACCENT,
         ];
+    }
+
+    /**
+     * The school's chosen colour as the card draws it, or null when it has
+     * chosen none. The masthead and footer carry white writing, so a light
+     * colour (yellow, sky blue) is darkened just enough for it to read.
+     */
+    public static function schoolColor(School $school): ?string
+    {
+        $color = ReportCardColor::for($school);
+
+        return $color->chosen ? $color->ink : null;
     }
 
     /**

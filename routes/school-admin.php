@@ -298,6 +298,8 @@ Route::name('results.')->group(function () {
     // The report card template as it will be generated, the real template,
     // rendered from specimen data. See SchoolAdminTemplatePreviewController.
     Route::get(R::uri('results.index').'/template', [TemplatePreviewController::class, 'reportCard'])->name('template-preview');
+    // The school's own report card colour, set beside that preview.
+    Route::put(R::uri('results.index').'/template/colour', [TemplatePreviewController::class, 'saveReportCardColor'])->name('report-card-color');
     // Cumulative session results for a class. Every plan; the page itself
     // says when the school has the setting off.
     Route::get(R::uri('results.session'), [ResultController::class, 'session'])->name('session');

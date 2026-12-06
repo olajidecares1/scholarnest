@@ -1,6 +1,15 @@
 @php
     $brandPrimary = $school->website?->brand_primary_color ?? '#1d4ed8';
-    $brandSecondary = $school->website?->brand_secondary_color ?? '#111a35';
+    // The school's report card colour (chosen on the Report Card Template
+    // page), and the shades that keep it readable. See App\Support\ReportCardColor.
+    // $reportCardColor is passed only by that page's live preview.
+    $reportColor = $reportCardColor ?? \App\Support\ReportCardColor::for($school);
+    $brandSecondary = $reportColor->main;
+    $brandInk = $reportColor->ink;
+    $onMain = $reportColor->onMain;
+    $lineColor = $reportColor->line;
+    $lineStrong = $reportColor->lineStrong;
+    $lineDark = $reportColor->lineDark;
     // See _report-card.blade.php, the tagline and the values are two lines.
     $schoolMotto = \App\Support\SchoolMotto::for($school);
     $motto = $schoolMotto->tagline;
@@ -163,7 +172,7 @@
     // into the disc from its own viewBox, because the paths below are not all
     // the same shape, a phone is square, a map pin is tall, and a fixed
     // transform would leave one of them off-centre or clipped.
-    $svgIcon = function (string $path, string $viewBox = '0 0 512 512') use ($brandSecondary) {
+    $svgIcon = function (string $path, string $viewBox = '0 0 512 512') use ($brandSecondary, $onMain) {
         [, , $width, $height] = array_map('floatval', explode(' ', $viewBox));
         $scale = 280 / max($width, $height);
 
@@ -171,7 +180,7 @@
             '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">'
             .'<circle cx="256" cy="256" r="256" fill="'.$brandSecondary.'"/>'
             .'<g transform="translate('.round((512 - $width * $scale) / 2, 2).' '.round((512 - $height * $scale) / 2, 2).') scale('.round($scale, 4).')">'
-            .'<path fill="#ffffff" d="'.$path.'"/>'
+            .'<path fill="'.$onMain.'" d="'.$path.'"/>'
             .'</g></svg>'
         );
     };
@@ -183,7 +192,7 @@
     // hand-recalled Font Awesome globe path) so the exact shape is under our
     // control and known-good, instead of risking a garbled complex path.
     $iconWebsite = 'data:image/svg+xml;base64,'.base64_encode(
-        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="'.$brandSecondary.'"/><ellipse cx="10" cy="10" rx="3.1" ry="7.4" fill="none" stroke="#ffffff" stroke-width="1.1"/><circle cx="10" cy="10" r="7.4" fill="none" stroke="#ffffff" stroke-width="1.1"/><line x1="2.6" y1="10" x2="17.4" y2="10" stroke="#ffffff" stroke-width="1.1"/></svg>'
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="'.$brandSecondary.'"/><ellipse cx="10" cy="10" rx="3.1" ry="7.4" fill="none" stroke="'.$onMain.'" stroke-width="1.1"/><circle cx="10" cy="10" r="7.4" fill="none" stroke="'.$onMain.'" stroke-width="1.1"/><line x1="2.6" y1="10" x2="17.4" y2="10" stroke="'.$onMain.'" stroke-width="1.1"/></svg>'
     );
 @endphp
 <!DOCTYPE html>
@@ -195,14 +204,14 @@
             body { margin: 0; padding: 0; font-family: sans-serif; color: #111827; font-size: 9.5px; }
             table { border-collapse: collapse; width: 100%; }
             .plain td { border: none; }
-            .box { border: 1.5px solid #9ca3af; border-radius: 5px; overflow: hidden; }
-            .bar { background-color: {{ $brandSecondary }}; color: #ffffff; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; padding: 5px 8px; font-size: 9.5px; }
+            .box { border: 1.5px solid {{ $lineDark }}; border-radius: 5px; overflow: hidden; }
+            .bar { background-color: {{ $brandSecondary }}; color: {{ $onMain }}; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; padding: 5px 8px; font-size: 9.5px; }
             .label { font-size: 7.5px; text-transform: uppercase; color: #111827; font-weight: bold; }
             .value { font-size: 9.5px; font-weight: bold; color: #111827; }
             .grid td { border: none; padding: 2.5px 4px; }
-            .data-table td, .data-table th { border: 1px solid #9ca3af; padding: 4px 5px; }
+            .data-table td, .data-table th { border: 1px solid {{ $lineDark }}; padding: 4px 5px; }
             .data-table th { text-transform: uppercase; }
-            .kv-table td { border: 1px solid #9ca3af; padding: 2.5px 4px; }
+            .kv-table td { border: 1px solid {{ $lineDark }}; padding: 2.5px 4px; }
         </style>
     </head>
     <body>
@@ -231,7 +240,7 @@
                                 </td>
                             @endif
                             <td style="vertical-align: top; padding-left: 8px;">
-                                <div style="font-size: {{ $tighter ? 18 : 26 }}px; font-weight: bold; text-transform: uppercase; color: {{ $brandSecondary }}; font-family: 'Times New Roman', serif; line-height: 1.05;">{{ $school->name }}</div>
+                                <div style="font-size: {{ $tighter ? 18 : 26 }}px; font-weight: bold; text-transform: uppercase; color: {{ $brandInk }}; font-family: 'Times New Roman', serif; line-height: 1.05;">{{ $school->name }}</div>
                                 @if ($motto)
                                     <div style="font-size: 11px; font-style: italic; font-weight: bold; color: {{ $brandAccentOnLight }}; margin-top: 2px;">{{ $motto }}</div>
                                 @endif
@@ -251,18 +260,18 @@
                             <td style="width: 200px; vertical-align: top;">
                                 <table style="border: 1.5px solid {{ $brandSecondary }}; border-radius: 5px;">
                                     <tr>
-                                        <td style="background-color: {{ $brandSecondary }}; color: #ffffff; font-size: 11px; font-weight: bold; text-transform: uppercase; text-align: center; padding: 5px 6px; letter-spacing: 0.5px;">Academic Report Card</td>
+                                        <td style="background-color: {{ $brandSecondary }}; color: {{ $onMain }}; font-size: 11px; font-weight: bold; text-transform: uppercase; text-align: center; padding: 5px 6px; letter-spacing: 0.5px;">Academic Report Card</td>
                                     </tr>
                                     <tr>
                                         <td style="padding: 5px 6px; background-color: #ffffff;">
                                             <table class="plain">
                                                 <tr>
                                                     <td style="font-size: 9px; color: #111827; font-weight: bold;">Academic Session:</td>
-                                                    <td style="font-size: 9px; font-weight: bold; color: {{ $brandSecondary }}; text-align: right;">{{ $examination->session }}</td>
+                                                    <td style="font-size: 9px; font-weight: bold; color: {{ $brandInk }}; text-align: right;">{{ $examination->session }}</td>
                                                 </tr>
                                                 <tr>
                                                     <td style="font-size: 9px; color: #111827; font-weight: bold;">Term:</td>
-                                                    <td style="font-size: 9px; font-weight: bold; color: {{ $brandSecondary }}; text-align: right;">{{ $examination->term->label() }}</td>
+                                                    <td style="font-size: 9px; font-weight: bold; color: {{ $brandInk }}; text-align: right;">{{ $examination->term->label() }}</td>
                                                 </tr>
                                             </table>
                                         </td>
@@ -322,12 +331,12 @@
                                                     @foreach ($column as [$label, $value])
                                                         <tr>
                                                             @if ($label === '__grade__')
-                                                                <td style="width: 104px; padding: 2px 0; font-size: 8.5px; font-weight: bold; text-transform: uppercase; color: {{ $brandSecondary }}; vertical-align: middle;">Overall Grade:</td>
+                                                                <td style="width: 104px; padding: 2px 0; font-size: 8.5px; font-weight: bold; text-transform: uppercase; color: {{ $brandInk }}; vertical-align: middle;">Overall Grade:</td>
                                                                 <td style="padding: 2px 0;">
                                                                     <span style="background-color: {{ $overallColor }}; color: #ffffff; font-size: 10px; font-weight: bold; padding: 2px 7px; border-radius: 3px;">{{ $overallGrade }}@if ($overallDescription) ({{ strtoupper($overallDescription) }})@endif</span>
                                                                 </td>
                                                             @else
-                                                                <td style="width: 104px; padding: 2px 0; font-size: 8.5px; font-weight: bold; text-transform: uppercase; color: {{ $brandSecondary }}; vertical-align: middle;">{{ $label }}:</td>
+                                                                <td style="width: 104px; padding: 2px 0; font-size: 8.5px; font-weight: bold; text-transform: uppercase; color: {{ $brandInk }}; vertical-align: middle;">{{ $label }}:</td>
                                                                 <td style="padding: 2px 0; font-size: 9.5px; font-weight: bold; color: #111827;">{{ filled($value) ? $value : 'N/A' }}</td>
                                                             @endif
                                                         </tr>
@@ -346,7 +355,7 @@
                     the grade in the grade's own colour. --}}
                     <table style="border: 1.5px solid {{ $brandSecondary }}; border-radius: 6px; margin-bottom: {{ $gap }};">
                         <tr>
-                            <td style="background-color: {{ $brandSecondary }}; color: #ffffff; font-size: 11px; font-weight: bold; text-transform: uppercase; text-align: center; padding: 5px; letter-spacing: 0.5px;">Academic Performance</td>
+                            <td style="background-color: {{ $brandSecondary }}; color: {{ $onMain }}; font-size: 11px; font-weight: bold; text-transform: uppercase; text-align: center; padding: 5px; letter-spacing: 0.5px;">Academic Performance</td>
                         </tr>
                         <tr>
                             <td style="padding: 0;">
@@ -363,7 +372,7 @@
                                                 ['Grade', '52px'],
                                                 ['Remark', '92px'],
                                             ] as $heading)
-                                                <th style="{{ $heading[1] ? 'width: '.$heading[1].';' : '' }} border: 0.5px solid #ffffff40; padding: {{ $headPad }}; font-size: 8.5px; font-weight: bold; text-transform: uppercase; color: #ffffff; text-align: {{ $loop->index === 1 ? 'left' : 'center' }};">
+                                                <th style="{{ $heading[1] ? 'width: '.$heading[1].';' : '' }} border: 0.5px solid {{ $onMain }}40; padding: {{ $headPad }}; font-size: 8.5px; font-weight: bold; text-transform: uppercase; color: {{ $onMain }}; text-align: {{ $loop->index === 1 ? 'left' : 'center' }};">
                                                     {{ $heading[0] }}
                                                     @isset($heading[2])
                                                         <div style="font-size: 7px; font-weight: normal; text-transform: none;">({{ $heading[2] }})</div>
@@ -379,24 +388,24 @@
                                                 $percentage = $score?->percentage();
                                             @endphp
                                             <tr style="background-color: {{ $loop->even ? $rowStriped : $rowPlain }};">
-                                                <td style="border: 1px solid #e5e7eb; padding: {{ $rowPad }} 4px; text-align: center; color: #111827;">{{ $loop->iteration }}</td>
-                                                <td style="border: 1px solid #e5e7eb; padding: {{ $rowPad }} 6px; font-weight: bold; color: #111827;">{{ $subject->name }}</td>
-                                                <td style="border: 1px solid #e5e7eb; padding: {{ $rowPad }} 4px; text-align: center; color: #111827;">{{ $score?->test_score !== null ? \App\Support\Mark::format($score->test_score) : 'N/A' }}</td>
-                                                <td style="border: 1px solid #e5e7eb; padding: {{ $rowPad }} 4px; text-align: center; color: #111827;">{{ $score?->exam_score !== null ? \App\Support\Mark::format($score->exam_score) : 'N/A' }}</td>
-                                                <td style="border: 1px solid #e5e7eb; padding: {{ $rowPad }} 4px; text-align: center; font-weight: bold; color: #111827;">{{ $score ? \App\Support\Mark::format($score->score) : 'N/A' }}</td>
-                                                <td style="border: 1px solid #e5e7eb; padding: {{ $rowPad }} 4px; text-align: center; color: #111827;">{{ $percentage !== null ? $percentage.'%' : 'N/A' }}</td>
-                                                <td style="border: 1px solid #e5e7eb; padding: {{ $rowPad }} 4px; text-align: center; font-size: {{ $gradeFont }}; font-weight: bold; color: {{ $colorForPercentage($percentage) }};">{{ $score ? $score->grade() : 'N/A' }}</td>
-                                                <td style="border: 1px solid #e5e7eb; padding: {{ $rowPad }} 4px; text-align: center; color: #111827;">{{ $percentage !== null ? \App\Models\GradeBand::describe($school, $percentage) : 'N/A' }}</td>
+                                                <td style="border: 1px solid {{ $lineColor }}; padding: {{ $rowPad }} 4px; text-align: center; color: #111827;">{{ $loop->iteration }}</td>
+                                                <td style="border: 1px solid {{ $lineColor }}; padding: {{ $rowPad }} 6px; font-weight: bold; color: #111827;">{{ $subject->name }}</td>
+                                                <td style="border: 1px solid {{ $lineColor }}; padding: {{ $rowPad }} 4px; text-align: center; color: #111827;">{{ $score?->test_score !== null ? \App\Support\Mark::format($score->test_score) : 'N/A' }}</td>
+                                                <td style="border: 1px solid {{ $lineColor }}; padding: {{ $rowPad }} 4px; text-align: center; color: #111827;">{{ $score?->exam_score !== null ? \App\Support\Mark::format($score->exam_score) : 'N/A' }}</td>
+                                                <td style="border: 1px solid {{ $lineColor }}; padding: {{ $rowPad }} 4px; text-align: center; font-weight: bold; color: #111827;">{{ $score ? \App\Support\Mark::format($score->score) : 'N/A' }}</td>
+                                                <td style="border: 1px solid {{ $lineColor }}; padding: {{ $rowPad }} 4px; text-align: center; color: #111827;">{{ $percentage !== null ? $percentage.'%' : 'N/A' }}</td>
+                                                <td style="border: 1px solid {{ $lineColor }}; padding: {{ $rowPad }} 4px; text-align: center; font-size: {{ $gradeFont }}; font-weight: bold; color: {{ $colorForPercentage($percentage) }};">{{ $score ? $score->grade() : 'N/A' }}</td>
+                                                <td style="border: 1px solid {{ $lineColor }}; padding: {{ $rowPad }} 4px; text-align: center; color: #111827;">{{ $percentage !== null ? \App\Models\GradeBand::describe($school, $percentage) : 'N/A' }}</td>
                                             </tr>
                                         @endforeach
                                         <tr style="background-color: {{ $brandSecondary }}12;">
-                                            <td colspan="2" style="border: 1px solid #d1d5db; padding: 5px 6px; font-weight: bold; text-transform: uppercase; color: {{ $brandSecondary }};">Total</td>
-                                            <td style="border: 1px solid #d1d5db; padding: 5px 4px; text-align: center; font-weight: bold; color: {{ $brandSecondary }};">{{ \App\Support\Mark::format($totalTest) }}</td>
-                                            <td style="border: 1px solid #d1d5db; padding: 5px 4px; text-align: center; font-weight: bold; color: {{ $brandSecondary }};">{{ \App\Support\Mark::format($totalExam) }}</td>
-                                            <td style="border: 1px solid #d1d5db; padding: 5px 4px; text-align: center; font-weight: bold; color: {{ $brandSecondary }};">{{ \App\Support\Mark::format($totalScore) }}/{{ $totalMax }}</td>
-                                            <td style="border: 1px solid #d1d5db; padding: 5px 4px; text-align: center; font-weight: bold; color: {{ $brandSecondary }};">{{ $summary['average'] !== null ? $summary['average'].'%' : 'N/A' }}</td>
-                                            <td style="border: 1px solid #d1d5db; padding: 5px 4px; text-align: center; font-size: 11px; font-weight: bold; color: {{ $overallColor }};">{{ $overallGrade }}</td>
-                                            <td style="border: 1px solid #d1d5db; padding: 5px 4px;"></td>
+                                            <td colspan="2" style="border: 1px solid {{ $lineStrong }}; padding: 5px 6px; font-weight: bold; text-transform: uppercase; color: {{ $brandInk }};">Total</td>
+                                            <td style="border: 1px solid {{ $lineStrong }}; padding: 5px 4px; text-align: center; font-weight: bold; color: {{ $brandInk }};">{{ \App\Support\Mark::format($totalTest) }}</td>
+                                            <td style="border: 1px solid {{ $lineStrong }}; padding: 5px 4px; text-align: center; font-weight: bold; color: {{ $brandInk }};">{{ \App\Support\Mark::format($totalExam) }}</td>
+                                            <td style="border: 1px solid {{ $lineStrong }}; padding: 5px 4px; text-align: center; font-weight: bold; color: {{ $brandInk }};">{{ \App\Support\Mark::format($totalScore) }}/{{ $totalMax }}</td>
+                                            <td style="border: 1px solid {{ $lineStrong }}; padding: 5px 4px; text-align: center; font-weight: bold; color: {{ $brandInk }};">{{ $summary['average'] !== null ? $summary['average'].'%' : 'N/A' }}</td>
+                                            <td style="border: 1px solid {{ $lineStrong }}; padding: 5px 4px; text-align: center; font-size: 11px; font-weight: bold; color: {{ $overallColor }};">{{ $overallGrade }}</td>
+                                            <td style="border: 1px solid {{ $lineStrong }}; padding: 5px 4px;"></td>
                                         </tr>
                                     </tbody>
                                 </table>
@@ -437,7 +446,7 @@
                                 <td style="width: 33.33%; vertical-align: top; padding-{{ $panelIndex === 1 ? 'left: 5px; padding-right' : ($panelIndex === 0 ? 'right' : 'left') }}: 5px;">
                                     <table style="border: 1.5px solid {{ $brandSecondary }}; border-radius: 6px;">
                                         <tr>
-                                            <td style="background-color: {{ $brandSecondary }}; color: #ffffff; font-size: 9px; font-weight: bold; text-transform: uppercase; text-align: center; padding: 4px 3px; letter-spacing: 0.4px;">
+                                            <td style="background-color: {{ $brandSecondary }}; color: {{ $onMain }}; font-size: 9px; font-weight: bold; text-transform: uppercase; text-align: center; padding: 4px 3px; letter-spacing: 0.4px;">
                                                 {{ $title === '__gradekey__' ? 'Grade Key (By Percentage)' : $title }}
                                             </td>
                                         </tr>
@@ -447,14 +456,14 @@
                                                     <table>
                                                         <tr style="background-color: {{ $brandSecondary }}12;">
                                                             @foreach (['Grade', 'Percentage Range', 'Remark'] as $head)
-                                                                <th style="border: 1px solid #e5e7eb; padding: {{ $cellPad }} 2px; font-size: 7.5px; font-weight: bold; text-transform: uppercase; text-align: center; color: {{ $brandSecondary }};">{{ $head }}</th>
+                                                                <th style="border: 1px solid {{ $lineColor }}; padding: {{ $cellPad }} 2px; font-size: 7.5px; font-weight: bold; text-transform: uppercase; text-align: center; color: {{ $brandInk }};">{{ $head }}</th>
                                                             @endforeach
                                                         </tr>
                                                         @foreach ($gradeKey as $band)
                                                             <tr style="background-color: {{ $loop->even ? $rowStriped : $rowPlain }};">
-                                                                <td style="border: 1px solid #e5e7eb; padding: {{ $cellPad }} 2px; text-align: center; font-size: 10px; font-weight: bold; color: {{ $gradeColors[$loop->index % count($gradeColors)] }};">{{ $band['letter'] }}</td>
-                                                                <td style="border: 1px solid #e5e7eb; padding: {{ $cellPad }} 2px; text-align: center; font-size: 7.5px; color: #111827;">{{ $band['min_percent'] }} &ndash; {{ $band['max_percent'] }}</td>
-                                                                <td style="border: 1px solid #e5e7eb; padding: {{ $cellPad }} 2px; text-align: center; font-size: 7.5px; color: #111827;">{{ $band['description'] }}</td>
+                                                                <td style="border: 1px solid {{ $lineColor }}; padding: {{ $cellPad }} 2px; text-align: center; font-size: 10px; font-weight: bold; color: {{ $gradeColors[$loop->index % count($gradeColors)] }};">{{ $band['letter'] }}</td>
+                                                                <td style="border: 1px solid {{ $lineColor }}; padding: {{ $cellPad }} 2px; text-align: center; font-size: 7.5px; color: #111827;">{{ $band['min_percent'] }} &ndash; {{ $band['max_percent'] }}</td>
+                                                                <td style="border: 1px solid {{ $lineColor }}; padding: {{ $cellPad }} 2px; text-align: center; font-size: 7.5px; color: #111827;">{{ $band['description'] }}</td>
                                                             </tr>
                                                         @endforeach
                                                     </table>
@@ -470,8 +479,8 @@
                                                     <table>
                                                         @foreach ($rows as [$label, $value, $highlight, $valueColor])
                                                             <tr style="background-color: {{ $highlight ? '#f6ecd2' : ($loop->even ? $rowStriped : $rowPlain) }};">
-                                                                <td style="border: 1px solid #e5e7eb; padding: {{ $cellPad }} 4px; font-size: 8px; font-weight: bold; text-transform: uppercase; color: {{ $highlight ? $brandSecondary : '#4b5563' }};">{{ $label }}:</td>
-                                                                <td style="border: 1px solid #e5e7eb; padding: {{ $cellPad }} 4px; font-size: 8px; font-weight: bold; text-align: right; color: {{ $valueColor ?? ($highlight ? $brandSecondary : '#111827') }};">{{ $value }}</td>
+                                                                <td style="border: 1px solid {{ $lineColor }}; padding: {{ $cellPad }} 4px; font-size: 8px; font-weight: bold; text-transform: uppercase; color: {{ $highlight ? $brandInk : '#4b5563' }};">{{ $label }}:</td>
+                                                                <td style="border: 1px solid {{ $lineColor }}; padding: {{ $cellPad }} 4px; font-size: 8px; font-weight: bold; text-align: right; color: {{ $valueColor ?? ($highlight ? $brandInk : '#111827') }};">{{ $value }}</td>
                                                             </tr>
                                                         @endforeach
                                                     </table>
@@ -501,8 +510,8 @@
                                 'Psychomotor Skill' => [array_map(fn ($key) => [$key], array_keys(\App\Support\StudentRatings::PSYCHOMOTOR)), 'Skill', '36%', 'padding: 0 0 0 5px;'],
                             ];
                             $ratingPad = $tighter ? '0.5px' : '1.5px';
-                            $ratingCell = 'border: 0.5px solid #e5e7eb; padding: '.$ratingPad.' 0; text-align: center;';
-                            $ratingTint = 'background-color: '.$brandSecondary.'12; color: '.$brandSecondary.';';
+                            $ratingCell = 'border: 0.5px solid {{ $lineColor }}; padding: '.$ratingPad.' 0; text-align: center;';
+                            $ratingTint = 'background-color: '.$brandSecondary.'12; color: '.$brandInk.';';
                         @endphp
                         <table style="margin-bottom: {{ $gap }};">
                             <tr>
@@ -511,11 +520,11 @@
                                     <td style="width: {{ $panelWidth }}; vertical-align: top; {{ $panelPad }}">
                                         <table style="border: 1.5px solid {{ $brandSecondary }}; border-radius: 6px;">
                                             <tr>
-                                                <td colspan="{{ $halves * (count($points) + 1) }}" style="background-color: {{ $brandSecondary }}; color: #ffffff; font-size: 8.5px; font-weight: bold; text-transform: uppercase; text-align: center; padding: 3px; letter-spacing: 0.4px;">{{ $panelTitle }}</td>
+                                                <td colspan="{{ $halves * (count($points) + 1) }}" style="background-color: {{ $brandSecondary }}; color: {{ $onMain }}; font-size: 8.5px; font-weight: bold; text-transform: uppercase; text-align: center; padding: 3px; letter-spacing: 0.4px;">{{ $panelTitle }}</td>
                                             </tr>
                                             <tr style="{{ $ratingTint }}">
                                                 @foreach (range(1, $halves) as $half)
-                                                    <td style="border: 0.5px solid #e5e7eb; padding: {{ $ratingPad }} 4px; font-size: 6.5px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.3px;">{{ $itemHeading }}</td>
+                                                    <td style="border: 0.5px solid {{ $lineColor }}; padding: {{ $ratingPad }} 4px; font-size: 6.5px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.3px;">{{ $itemHeading }}</td>
                                                     @foreach ($points as $point)
                                                         <td style="{{ $ratingCell }} width: 14px; font-size: 7.5px; font-weight: bold;">{{ $point }}</td>
                                                     @endforeach
@@ -524,19 +533,19 @@
                                             @foreach ($panelRows as $keys)
                                                 <tr style="background-color: {{ $loop->even ? $rowStriped : $rowPlain }};">
                                                     @foreach ($keys as $key)
-                                                        <td style="border: 0.5px solid #e5e7eb; padding: {{ $ratingPad }} 4px; font-size: 7.5px; font-weight: bold; color: #111827;">{{ \App\Support\StudentRatings::AFFECTIVE[$key] ?? \App\Support\StudentRatings::PSYCHOMOTOR[$key] }}</td>
+                                                        <td style="border: 0.5px solid {{ $lineColor }}; padding: {{ $ratingPad }} 4px; font-size: 7.5px; font-weight: bold; color: #111827;">{{ \App\Support\StudentRatings::AFFECTIVE[$key] ?? \App\Support\StudentRatings::PSYCHOMOTOR[$key] }}</td>
                                                         @foreach ($points as $point)
-                                                            <td style="{{ $ratingCell }} font-family: 'DejaVu Sans', sans-serif; font-size: 7.5px; font-weight: bold; color: {{ $brandSecondary }};">{{ ($ratings[$key] ?? null) === $point ? '✓' : '' }}</td>
+                                                            <td style="{{ $ratingCell }} font-family: 'DejaVu Sans', sans-serif; font-size: 7.5px; font-weight: bold; color: {{ $brandInk }};">{{ ($ratings[$key] ?? null) === $point ? '✓' : '' }}</td>
                                                         @endforeach
                                                     @endforeach
                                                 </tr>
                                             @endforeach
                                             @if ($halves === 2)
                                                 <tr style="{{ $ratingTint }}">
-                                                    <td colspan="{{ 2 * (count($points) + 1) }}" style="border: 0.5px solid #e5e7eb; padding: {{ $ratingPad }} 4px; text-align: center; font-size: 7.5px; color: #111827;">
-                                                        <b style="text-transform: uppercase; color: {{ $brandSecondary }};">Key:</b>
+                                                    <td colspan="{{ 2 * (count($points) + 1) }}" style="border: 0.5px solid {{ $lineColor }}; padding: {{ $ratingPad }} 4px; text-align: center; font-size: 7.5px; color: #111827;">
+                                                        <b style="text-transform: uppercase; color: {{ $brandInk }};">Key:</b>
                                                         @foreach (\App\Support\StudentRatings::SCALE as $point => $meaning)
-                                                            &nbsp;&nbsp;<b style="color: {{ $brandSecondary }};">{{ $point }}</b> {{ $meaning }}
+                                                            &nbsp;&nbsp;<b style="color: {{ $brandInk }};">{{ $point }}</b> {{ $meaning }}
                                                         @endforeach
                                                     </td>
                                                 </tr>
@@ -551,15 +560,15 @@
                     {{-- SEGMENT 5, the two remarks written by people. --}}
                     <table style="border: 1.5px solid {{ $brandSecondary }}; border-radius: 6px; margin-bottom: {{ $gap }};">
                         <tr>
-                            <td style="background-color: {{ $brandSecondary }}; color: #ffffff; font-size: 11px; font-weight: bold; text-transform: uppercase; text-align: center; padding: 5px; letter-spacing: 0.5px;">Remarks</td>
+                            <td style="background-color: {{ $brandSecondary }}; color: {{ $onMain }}; font-size: 11px; font-weight: bold; text-transform: uppercase; text-align: center; padding: 5px; letter-spacing: 0.5px;">Remarks</td>
                         </tr>
                         <tr>
                             <td style="padding: 0;">
                                 <table>
                                     @foreach ([["Class Teacher's Remark", $report->teacher_remark], ["Principal's Remark", $report->principal_remark]] as $index => [$label, $remark])
                                         <tr style="background-color: {{ $index === 0 ? $rowPlain : $rowStriped }};">
-                                            <td style="width: 150px; border: 1px solid #e5e7eb; padding: {{ $remarkPad }}; font-size: 8.5px; font-weight: bold; text-transform: uppercase; color: {{ $brandSecondary }}; vertical-align: top;">{{ $label }}:</td>
-                                            <td style="border: 1px solid #e5e7eb; padding: {{ $remarkPad }}; font-size: {{ $tighter ? 8 : 9 }}px; font-style: italic; color: #111827;">{{ $remark ?: 'N/A' }}</td>
+                                            <td style="width: 150px; border: 1px solid {{ $lineColor }}; padding: {{ $remarkPad }}; font-size: 8.5px; font-weight: bold; text-transform: uppercase; color: {{ $brandInk }}; vertical-align: top;">{{ $label }}:</td>
+                                            <td style="border: 1px solid {{ $lineColor }}; padding: {{ $remarkPad }}; font-size: {{ $tighter ? 8 : 9 }}px; font-style: italic; color: #111827;">{{ $remark ?: 'N/A' }}</td>
                                         </tr>
                                     @endforeach
                                 </table>
@@ -600,7 +609,7 @@
                                                 @if ($logoPath)
                                                     <img src="{{ $logoPath }}" style="width: 22px; height: 22px; margin-top: 12px;">
                                                 @endif
-                                                <div style="font-size: 5.5px; font-weight: bold; text-transform: uppercase; color: {{ $brandSecondary }};{{ $logoPath ? '' : ' margin-top: 26px;' }}">Approved</div>
+                                                <div style="font-size: 5.5px; font-weight: bold; text-transform: uppercase; color: {{ $brandInk }};{{ $logoPath ? '' : ' margin-top: 26px;' }}">Approved</div>
                                             </div>
                                         @endif
                                     @else
@@ -610,7 +619,7 @@
                                             @endif
                                         </div>
                                         <div style="border-bottom: 1px solid {{ $brandSecondary }}66; font-size: 0; line-height: 0;">&nbsp;</div>
-                                        <div style="height: 18px; font-size: 7px; font-weight: bold; text-transform: uppercase; line-height: 1.25; color: {{ $brandSecondary }}; margin-top: 3px;">{{ $role }}</div>
+                                        <div style="height: 18px; font-size: 7px; font-weight: bold; text-transform: uppercase; line-height: 1.25; color: {{ $brandInk }}; margin-top: 3px;">{{ $role }}</div>
                                         <div style="height: 11px; font-size: 8.5px; font-weight: bold; line-height: 11px; color: #111827;">{{ $name ?: 'N/A' }}</div>
                                         <div style="font-size: 7px; font-weight: bold; color: #111827;">Date: {{ $date ?: '________________' }}</div>
                                     @endif
@@ -630,12 +639,12 @@
                 {{-- "Powered by AkademicNest.com" at the right end of the
                      bar, with a cell as wide on the left, so the motto stays
                      centred and the bar no taller: the card stays one page. --}}
-                <td class="bar" style="padding: 0; color: {{ $brandAccent }};">
+                <td class="bar" style="padding: 0; color: {{ $reportColor->accentOnMain }};">
                     <table style="width: 100%; border-collapse: collapse;">
                         <tr>
                             <td style="width: 150px; border: none; padding: 5px 8px;"></td>
-                            <td style="border: none; padding: 5px 8px; text-align: center; letter-spacing: 1px; color: {{ $brandAccent }};">{{ $footerMotto ?: $school->name }}</td>
-                            <td style="width: 150px; border: none; padding: 5px 8px; text-align: right; font-size: 8.5px; font-weight: bold; letter-spacing: 0.2px; text-transform: none; color: #ffffff; white-space: nowrap;" data-powered-by>Powered by AkademicNest.com</td>
+                            <td style="border: none; padding: 5px 8px; text-align: center; letter-spacing: 1px; color: {{ $reportColor->accentOnMain }};">{{ $footerMotto ?: $school->name }}</td>
+                            <td style="width: 150px; border: none; padding: 5px 8px; text-align: right; font-size: 8.5px; font-weight: bold; letter-spacing: 0.2px; text-transform: none; color: {{ $onMain }}; white-space: nowrap;" data-powered-by>Powered by AkademicNest.com</td>
                         </tr>
                     </table>
                 </td>
@@ -649,12 +658,12 @@
                 <table style="margin-bottom: 8px; border-bottom: 3px solid {{ $brandSecondary }};">
                     <tr>
                         <td style="padding: 0 0 6px 0; vertical-align: bottom;">
-                            <div style="font-size: 18px; font-weight: bold; text-transform: uppercase; color: {{ $brandSecondary }};">{{ $school->name }}</div>
+                            <div style="font-size: 18px; font-weight: bold; text-transform: uppercase; color: {{ $brandInk }};">{{ $school->name }}</div>
                             <div style="font-size: 9px; font-weight: bold; text-transform: uppercase; color: #4b5563;">Cumulative Session Result</div>
                         </td>
                         <td style="padding: 0 0 6px 0; width: 230px; vertical-align: bottom; font-size: 9px;">
                             @foreach ([['Student', $student->fullName()], ['Admission No.', $student->admission_number ?: 'N/A'], ['Class', $sessionSummary['className'] ?? $examination->class_name], ['Session', $sessionSummary['session']]] as [$label, $value])
-                                <div><span style="font-weight: bold; text-transform: uppercase; color: {{ $brandSecondary }};">{{ $label }}:</span> <span style="font-weight: bold;">{{ $value }}</span></div>
+                                <div><span style="font-weight: bold; text-transform: uppercase; color: {{ $brandInk }};">{{ $label }}:</span> <span style="font-weight: bold;">{{ $value }}</span></div>
                             @endforeach
                         </td>
                     </tr>

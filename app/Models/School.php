@@ -96,6 +96,7 @@ class School extends Model
         'class_teacher_tokens',
         'auto_generate_admission_numbers',
         'cbt_subjects',
+        'report_card_color',
         'next_admission_sequence',
         'auto_generate_staff_ids',
         'next_staff_sequence',

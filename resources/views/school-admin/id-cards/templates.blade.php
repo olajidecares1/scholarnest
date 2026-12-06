@@ -203,6 +203,12 @@
                             <div>
                                 <label class="field-label">Secondary Colour</label>
                                 <input type="color" name="secondary_color" x-model="form.secondary_color" class="mt-1.5 w-full">
+                                @if ($schoolColor = \App\Support\IdCardDesign::schoolColor($school))
+                                    <small class="field-hint mt-1 flex items-center gap-1.5" data-school-color-hint>
+                                        <span class="inline-block h-3 w-3 shrink-0 rounded-full" style="background-color: {{ $schoolColor }};"></span>
+                                        Left at the standard navy, cards use your school colour (set under Results &rsaquo; Template).
+                                    </small>
+                                @endif
                                 <small class="field-hint">Masthead, footer, back panel.</small>
                             </div>
                             <div>
