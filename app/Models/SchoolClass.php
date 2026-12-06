@@ -23,6 +23,8 @@ class SchoolClass extends Model
         'school_id',
         'academic_level_id',
         'name',
+        'arm_of',
+        'arm',
         'stream',
         'sort_order',
     ];
@@ -37,6 +39,12 @@ class SchoolClass extends Model
         return [
             'stream' => ClassStream::class,
         ];
+    }
+
+    /** Whether this class is one arm of a class split into arms (JSS 1A). */
+    public function isArm(): bool
+    {
+        return $this->arm_of !== null;
     }
 
     /**

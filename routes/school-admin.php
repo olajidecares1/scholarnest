@@ -100,6 +100,7 @@ Route::name('students.')->group(function () {
     Route::put(R::uri('students.update').'/{student}', [StudentController::class, 'update'])->name('update');
     Route::delete(R::uri('students.destroy').'/{student}', [StudentController::class, 'destroy'])->name('destroy');
     Route::delete(R::uri('students.bulk-destroy'), [StudentController::class, 'bulkDestroy'])->name('bulk-destroy');
+    Route::put(R::uri('students.bulk-move'), [StudentController::class, 'bulkMove'])->name('bulk-move');
     Route::post(R::uri('students.toggle-active').'/{student}', [StudentController::class, 'toggleActive'])->name('toggle-active');
     Route::put(R::uri('students.update-password').'/{student}', [StudentController::class, 'updatePassword'])->name('update-password');
 
@@ -208,6 +209,9 @@ Route::name('academics.')->group(function () {
         Route::post(R::uri('academics.classes.store').'/{level}', [AcademicController::class, 'storeClass'])->name('store');
         Route::put(R::uri('academics.classes.update').'/{class}', [AcademicController::class, 'updateClass'])->name('update');
         Route::delete(R::uri('academics.classes.destroy').'/{class}', [AcademicController::class, 'destroyClass'])->name('destroy');
+        // Arms: split a class into JSS 1A, 1B, 1C, 1D, and add another arm.
+        Route::post(R::uri('academics.classes.arms').'/{class}', [AcademicController::class, 'storeArms'])->name('arms');
+        Route::post(R::uri('academics.classes.add-arm').'/{class}', [AcademicController::class, 'storeArm'])->name('add-arm');
     });
 
     Route::name('terms.')->group(function () {

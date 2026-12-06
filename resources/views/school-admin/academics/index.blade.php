@@ -38,10 +38,27 @@
 @endphp
 
 <x-dashboard-layout page-title="Academics" page-subtitle="Every class your school runs, organized by level.">
-    <div class="space-y-8" x-data="{ addLevelOpen: false }">
+    <div
+        class="space-y-8"
+        x-data="{
+            addLevelOpen: false,
+            {{-- The class (or whole level) being split into arms. --}}
+            arms: null,
+            armCount: 4,
+            letters() { return Array.from({ length: Math.max(2, Math.min(12, this.armCount || 0)) }, (_, i) => String.fromCharCode(65 + i)) },
+            armName(base, letter) { return /\d$/.test(base) ? base + letter : base + ' ' + letter },
+        }"
+        @keydown.escape.window="arms = null"
+    >
         @if (session('status'))
             <div class="rounded-[5px] bg-green-50 p-4 text-sm font-medium text-green-700 dark:bg-green-900/30 dark:text-green-400 lg:rounded-[10px]">
                 {{ session('status') }}
+            </div>
+        @endif
+
+        @if ($errors->any())
+            <div class="rounded-[5px] bg-red-50 p-4 text-sm font-medium text-red-700 dark:bg-red-900/30 dark:text-red-400 lg:rounded-[10px]" role="alert">
+                {{ $errors->first() }}
             </div>
         @endif
 
@@ -284,6 +301,18 @@
                     </div>
 
                     <div class="icon-btn-group shrink-0">
+                        @php $unsplit = $level->classes->whereNull('arm_of'); @endphp
+                        @if ($unsplit->isNotEmpty())
+                            <button
+                                type="button"
+                                @click="arms = { action: @js(route('academics.classes.arms', $unsplit->first())), name: @js($level->name), whole: true, classes: @js($unsplit->pluck('name')->values()) }; armCount = 4"
+                                class="icon-btn"
+                                data-tooltip="Add arms (A, B, C, D) to every class in {{ $level->name }}"
+                                aria-label="Add arms to every class in {{ $level->name }}"
+                            >
+                                <i class="fa-solid fa-layer-group" aria-hidden="true"></i>
+                            </button>
+                        @endif
                         <button type="button" @click="editingLevel = !editingLevel" class="icon-btn icon-btn--edit" data-tooltip="Edit level" aria-label="Edit level">
                             <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
                         </button>
@@ -307,22 +336,12 @@
                                         <span class="h-1.5 w-1.5 rounded-full {{ $accent['dot'] }}"></span>
                                         {{ $accent['label'] }}
                                     </p>
-                                    <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-                                        @foreach ($classes as $class)
-                                            @include('school-admin.academics._class-card', ['class' => $class])
-                                        @endforeach
-                                        @include('school-admin.academics._add-class-card', ['level' => $level, 'stream' => $stream])
-                                    </div>
+                                    @include('school-admin.academics._class-grid', ['classes' => $classes, 'level' => $level, 'stream' => $stream])
                                 </div>
                             @endif
                         @endforeach
                     @else
-                        <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-                            @foreach ($level->classes as $class)
-                                @include('school-admin.academics._class-card', ['class' => $class])
-                            @endforeach
-                            @include('school-admin.academics._add-class-card', ['level' => $level])
-                        </div>
+                        @include('school-admin.academics._class-grid', ['classes' => $level->classes, 'level' => $level])
                     @endif
                 </div>
             </div>
@@ -331,6 +350,43 @@
                 No academic levels yet. Click "Add Academic Level" to get started.
             </div>
         @endforelse
+
+        {{-- Split a class, or every class in a level, into arms. --}}
+        <div x-show="arms" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/50 p-4" role="dialog" aria-modal="true" aria-labelledby="arms-title" data-arms-modal>
+            <div @click.outside="arms = null" class="w-full max-w-md rounded-[10px] bg-white p-6 shadow-xl dark:bg-gray-800">
+                <h3 id="arms-title" class="text-base font-bold text-gray-900 dark:text-white">
+                    <span x-text="arms?.whole ? 'Add arms to every class in ' + arms?.name : 'Split ' + arms?.name + ' into arms'"></span>
+                </h3>
+                <small class="field-hint mt-1 block">
+                    Each arm becomes a class of its own: its own students, class teacher, subjects and results. The students, teacher and subjects
+                    <span x-text="arms?.whole ? 'each class has now' : arms?.name + ' has now'"></span> go to arm A, and you move students to the other arms from the Students list.
+                    You can rename any arm to your own name afterwards.
+                </small>
+                <form method="POST" :action="arms?.action" class="mt-4 space-y-3">
+                    @csrf
+                    <input type="hidden" name="whole_level" :value="arms?.whole ? 1 : 0">
+                    <div>
+                        <label for="arm-count" class="field-label">How many arms?</label>
+                        <input id="arm-count" type="number" name="arms" min="2" max="{{ \App\Services\ClassArms::MAX_ARMS }}" x-model.number="armCount" required class="mt-1.5 w-28">
+                    </div>
+                    <div class="rounded-[8px] bg-gray-50 p-3 dark:bg-gray-900/40">
+                        <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">You will have</p>
+                        <template x-for="base in (arms?.whole ? arms.classes : [arms?.name]).slice(0, 4)" :key="base">
+                            <p class="mt-1 text-sm text-gray-800 dark:text-gray-200">
+                                <template x-for="letter in letters()" :key="letter">
+                                    <span class="mr-1 inline-block rounded-[6px] bg-white px-1.5 py-0.5 text-xs font-semibold ring-1 ring-gray-200 dark:bg-gray-800 dark:ring-gray-700" x-text="armName(base, letter)"></span>
+                                </template>
+                            </p>
+                        </template>
+                        <p class="mt-1 text-[11px] font-semibold text-gray-500 dark:text-gray-400" x-show="arms?.whole && arms.classes.length > 4" x-text="'... and the same for ' + (arms?.classes.length - 4) + ' more'"></p>
+                    </div>
+                    <div class="flex justify-end gap-2">
+                        <button type="button" @click="arms = null" class="btn rounded-[8px] border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 dark:border-gray-600 dark:text-gray-200"><i class="fa-solid fa-xmark btn-icon" aria-hidden="true"></i> Cancel</button>
+                        <button type="submit" class="btn rounded-[8px] bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"><i class="fa-solid fa-layer-group btn-icon" aria-hidden="true"></i> Create arms</button>
+                    </div>
+                </form>
+            </div>
+        </div>
 
         {{-- Add Level modal --}}
         <div x-show="addLevelOpen" style="display: none;" class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/50 p-4">

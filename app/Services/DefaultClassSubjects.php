@@ -335,7 +335,9 @@ class DefaultClassSubjects
     public static function groupForClass(SchoolClass $class): ?string
     {
         return self::withCbt(
-            self::groupFor($class->name, $class->academicLevel?->name, $class->stream?->value),
+            // An arm takes its subjects from the class it is an arm of, so
+            // "JSS 1 Gold" is still JSS 1.
+            self::groupFor($class->arm_of ?? $class->name, $class->academicLevel?->name, $class->stream?->value),
             (bool) $class->school?->cbt_subjects,
         );
     }

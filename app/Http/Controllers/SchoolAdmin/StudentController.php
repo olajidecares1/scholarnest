@@ -72,6 +72,7 @@ class StudentController extends Controller
             'school' => $school,
             'students' => $students,
             'academicLevels' => $academicLevels,
+            'classNames' => $school->configuredClassNames(),
             'totalCount' => $school->students()->count(),
             'activeCount' => $school->students()->where('is_active', true)->count(),
             'capacity' => $this->licences->summary($school),
@@ -342,6 +343,55 @@ class StudentController extends Controller
             number_format($count),
             $count === 1 ? 'student/pupil was' : 'students/pupils were',
             $school->auto_generate_admission_numbers ? ' Their admission numbers are free and will be given to the next students you register.' : '',
+        ));
+    }
+
+    /**
+     * Move the ticked students to another class, as a school does when it
+     * splits a class into arms (JSS 1 into JSS 1A, 1B, 1C, 1D) or at the start
+     * of a session.
+     */
+    public function bulkMove(Request $request): RedirectResponse
+    {
+        $school = $request->user()->school;
+
+        $validated = $request->validate([
+            'students' => ['required', 'array', 'min:1', 'max:500'],
+            'students.*' => ['required', 'string', 'uuid'],
+            'class_name' => ['required', 'string', 'max:50', Rule::in($school->configuredClassNames())],
+        ], [
+            'students.required' => 'Select at least one student/pupil to move.',
+            'class_name.required' => 'Choose the class to move them to.',
+            'class_name.in' => 'Choose one of your classes.',
+        ]);
+
+        $students = $school->students()->whereIn('uuid', array_unique($validated['students']))->get();
+
+        if ($students->isEmpty()) {
+            return back()->withErrors(['students' => 'None of the selected students/pupils could be found.']);
+        }
+
+        $students->each(fn (Student $student) => Gate::authorize('update', $student));
+
+        $moving = $students->where('class_name', '!=', $validated['class_name']);
+
+        DB::transaction(function () use ($moving, $validated) {
+            foreach ($moving as $student) {
+                $student->update(['class_name' => $validated['class_name']]);
+            }
+        });
+
+        AuditLog::record(
+            'students.bulk_moved',
+            sprintf('Moved %d student(s)/pupil(s) to %s: %s.', $moving->count(), $validated['class_name'], $moving->map(fn (Student $s) => $s->fullName())->implode(', ')),
+            $school,
+        );
+
+        return redirect()->route('students.index', $request->only('search', 'class', 'per_page'))->with('status', sprintf(
+            '%s %s moved to %s.',
+            number_format($moving->count()),
+            $moving->count() === 1 ? 'student/pupil was' : 'students/pupils were',
+            $validated['class_name'],
         ));
     }
 

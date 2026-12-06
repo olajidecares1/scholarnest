@@ -12,14 +12,18 @@ use App\Models\AcademicTerm;
 use App\Models\GradeBand;
 use App\Models\School;
 use App\Models\SchoolClass;
+use App\Services\ClassArms;
+use App\Services\ClassRenamer;
 use App\Services\DefaultAcademicStructure;
 use App\Services\DefaultClassSubjects;
 use App\Support\AcademicSession;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use InvalidArgumentException;
 
 class AcademicController extends Controller
 {
@@ -266,10 +270,90 @@ class AcademicController extends Controller
     {
         $this->authorizeClass($class);
 
+        // An arm is renamed by its arm name: "A" to "Gold" makes "JSS 1 Gold".
+        if ($class->isArm()) {
+            $validated = $request->validate([
+                'arm' => ['required', 'string', 'max:30', 'regex:/^[\pL\pN][\pL\pN \'&().-]*$/u'],
+            ], ['arm.regex' => 'Use letters and numbers for the arm\'s name, e.g. B or Gold.']);
+
+            try {
+                $arm = ClassArms::rename($class, $validated['arm']);
+            } catch (InvalidArgumentException $e) {
+                return back()->withErrors(['arm' => $e->getMessage()]);
+            }
+
+            return back()->with('status', "Renamed to \"{$arm->name}\". Its students, teachers, subjects and results moved with it.");
+        }
+
         $validated = $request->validate($this->classRules());
-        $class->update($validated);
+        $name = trim($validated['name']);
+
+        if ($name !== $class->name && ClassRenamer::nameInUse($class->school, $name, $class->name)) {
+            return back()->withErrors(['name' => "There is already a class called {$name}."]);
+        }
+
+        // The class's students, teachers, subjects, scores and attendance
+        // move to the new name with it.
+        ClassRenamer::rename($class->school, $class->name, $name);
+        $class->refresh()->update(['stream' => $validated['stream'] ?? null]);
 
         return back()->with('status', "\"{$class->name}\" updated successfully.");
+    }
+
+    /**
+     * Split a class into arms (JSS 1A, 1B, 1C, 1D), or every class in its
+     * level at once. The class becomes arm A, keeping everything it had.
+     */
+    public function storeArms(Request $request, SchoolClass $class): RedirectResponse
+    {
+        $this->authorizeClass($class);
+
+        $validated = $request->validate([
+            'arms' => ['required', 'integer', 'min:2', 'max:'.ClassArms::MAX_ARMS],
+            'whole_level' => ['nullable', 'boolean'],
+        ]);
+
+        $classes = $request->boolean('whole_level')
+            ? $class->academicLevel->classes()->whereNull('arm_of')->get()
+            : collect([$class]);
+
+        $split = [];
+
+        try {
+            DB::transaction(function () use ($classes, $validated, &$split) {
+                foreach ($classes as $each) {
+                    if (! $each->isArm()) {
+                        ClassArms::split($each, (int) $validated['arms']);
+                        $split[] = $each->arm_of;
+                    }
+                }
+            });
+        } catch (InvalidArgumentException $e) {
+            return back()->withErrors(['arms' => $e->getMessage()]);
+        }
+
+        $letters = implode(', ', ClassArms::defaultLabels((int) $validated['arms']));
+
+        return back()->with('status', sprintf(
+            '%s now %s arms %s. Its students, teacher and subjects are in arm A: move students to their arms from the Students list, and rename any arm to your own name.',
+            implode(', ', $split),
+            count($split) === 1 ? 'has' : 'each have',
+            $letters,
+        ));
+    }
+
+    /** One more arm for a class that already has arms. */
+    public function storeArm(SchoolClass $class): RedirectResponse
+    {
+        $this->authorizeClass($class);
+
+        try {
+            $arm = ClassArms::add($class);
+        } catch (InvalidArgumentException $e) {
+            return back()->withErrors(['arms' => $e->getMessage()]);
+        }
+
+        return back()->with('status', "\"{$arm->name}\" added, with the same subjects as the other arms.");
     }
 
     /**
@@ -286,6 +370,19 @@ class AcademicController extends Controller
     public function destroyClass(SchoolClass $class): RedirectResponse
     {
         $this->authorizeClass($class);
+
+        // Its students would be left in a class that no longer exists.
+        $students = $class->school->students()->where('class_name', $class->name)->count();
+
+        if ($students > 0) {
+            return back()->withErrors(['class' => sprintf(
+                '%s still has %d %s. Move %s to another class from the Students list first.',
+                $class->name,
+                $students,
+                $students === 1 ? 'student' : 'students',
+                $students === 1 ? 'them' : 'them all',
+            )]);
+        }
 
         $name = $class->name;
         $class->delete();

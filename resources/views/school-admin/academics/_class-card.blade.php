@@ -10,14 +10,25 @@
                 </span>
                 <span class="text-sm font-semibold text-gray-900 dark:text-white">{{ $class->name }}</span>
             </a>
-            <a href="{{ route('class-subjects.index', ['class' => $class->name]) }}" class="mt-1 block text-center text-[11px] font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400">Subjects</a>
+            <p class="mt-1 flex items-center justify-center gap-2 text-[11px] font-semibold">
+                <a href="{{ route('class-subjects.index', ['class' => $class->name]) }}" class="text-blue-600 hover:text-blue-700 dark:text-blue-400">Subjects</a>
+                @unless ($class->isArm())
+                    <span class="text-gray-300 dark:text-gray-600" aria-hidden="true">&middot;</span>
+                    <button
+                        type="button"
+                        @click="arms = { action: @js(route('academics.classes.arms', $class)), name: @js($class->name), whole: false }; armCount = 4"
+                        class="text-indigo-600 hover:text-indigo-700 dark:text-indigo-400"
+                        data-split-arms
+                    >Arms</button>
+                @endunless
+            </p>
             <div class="icon-btn-group absolute right-1.5 top-1.5 opacity-0 transition-opacity duration-200 group-hover:opacity-100 focus-within:opacity-100">
                 <button
                     type="button"
                     @click="editing = true"
                     class="icon-btn icon-btn--edit icon-btn--sm"
-                    data-tooltip="Rename class"
-                    aria-label="Rename class"
+                    data-tooltip="{{ $class->isArm() ? 'Rename arm' : 'Rename class' }}"
+                    aria-label="{{ $class->isArm() ? 'Rename arm' : 'Rename class' }}"
                 >
                     <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
                 </button>
@@ -43,14 +54,29 @@
             class="flex h-full min-h-[7rem] flex-col items-center justify-center gap-2 rounded-[10px] border border-blue-300 bg-white p-4 shadow-sm dark:border-blue-700 dark:bg-gray-800"
         >
             @csrf @method('PUT')
-            <input type="hidden" name="stream" value="{{ $class->stream?->value }}">
-            <input
-                type="text"
-                name="name"
-                value="{{ $class->name }}"
-                autofocus
-                class="w-full text-center"
-            >
+            @if ($class->isArm())
+                {{-- An arm keeps the class it is an arm of; only its own name changes. --}}
+                <label class="text-[11px] font-semibold text-gray-500 dark:text-gray-400" for="arm-{{ $class->id }}">Arm of {{ $class->arm_of }}</label>
+                <input
+                    id="arm-{{ $class->id }}"
+                    type="text"
+                    name="arm"
+                    value="{{ $class->arm }}"
+                    maxlength="30"
+                    placeholder="e.g. B or Gold"
+                    autofocus
+                    class="w-full text-center"
+                >
+            @else
+                <input type="hidden" name="stream" value="{{ $class->stream?->value }}">
+                <input
+                    type="text"
+                    name="name"
+                    value="{{ $class->name }}"
+                    autofocus
+                    class="w-full text-center"
+                >
+            @endif
             <button type="submit" class="btn rounded-[6px] bg-blue-600 px-3 py-1 text-xs font-semibold text-white hover:bg-blue-700"><i class="fa-solid fa-floppy-disk btn-icon" aria-hidden="true"></i> Save</button>
         </form>
     </template>

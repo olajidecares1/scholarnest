@@ -169,11 +169,11 @@
                 x-transition:enter="transition ease-out duration-200"
                 x-transition:enter-start="opacity-0 -translate-y-1"
                 x-transition:enter-end="opacity-100 translate-y-0"
-                class="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-y border-red-200 bg-red-50 px-6 py-3 dark:border-red-900/50 dark:bg-red-900/20"
+                class="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-y border-blue-200 bg-blue-50 px-6 py-3 dark:border-blue-900/50 dark:bg-blue-900/20"
                 role="region"
                 aria-label="Selected students"
             >
-                <p class="text-sm font-semibold text-red-800 dark:text-red-300">
+                <p class="text-sm font-semibold text-blue-900 dark:text-blue-200">
                     <i class="fa-solid fa-square-check mr-1" aria-hidden="true"></i>
                     <span x-text="selected.length"></span>
                     <span x-text="selected.length === 1 ? 'student/pupil selected' : 'students/pupils selected'"></span>
@@ -186,6 +186,29 @@
                         <i class="fa-solid fa-trash-can btn-icon" aria-hidden="true"></i> <span x-text="'Delete selected (' + selected.length + ')'">Delete selected</span>
                     </button>
                 </div>
+
+                {{-- Move them to another class: how a school fills its arms
+                     (JSS 1A, 1B, 1C) after splitting a class. --}}
+                <form method="POST" action="{{ route('students.bulk-move') }}" class="flex w-full flex-wrap items-center gap-2 border-t border-blue-200 pt-3 dark:border-blue-900/50" data-bulk-move>
+                    @csrf
+                    @method('PUT')
+                    @foreach (request()->only('search', 'class', 'per_page') as $key => $value)
+                        <input type="hidden" name="{{ $key }}" value="{{ $value }}">
+                    @endforeach
+                    <template x-for="id in selected" :key="id">
+                        <input type="hidden" name="students[]" :value="id">
+                    </template>
+                    <label for="bulk-move-class" class="text-sm font-semibold text-gray-800 dark:text-gray-200"><i class="fa-solid fa-right-left mr-1 text-blue-600" aria-hidden="true"></i> Move to class</label>
+                    <select id="bulk-move-class" name="class_name" required class="min-w-[10rem] flex-1 sm:w-64 sm:flex-none">
+                        <option value="">Choose a class</option>
+                        @foreach ($classNames as $className)
+                            <option value="{{ $className }}">{{ $className }}</option>
+                        @endforeach
+                    </select>
+                    <button type="submit" class="btn rounded-[8px] bg-blue-600 font-semibold text-white hover:bg-blue-700">
+                        <span x-text="'Move ' + selected.length">Move</span>
+                    </button>
+                </form>
             </div>
 
             <form x-ref="bulkDelete" method="POST" action="{{ route('students.bulk-destroy') }}" class="hidden">
@@ -256,7 +279,7 @@
                     </thead>
                     <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
                         @forelse ($students as $student)
-                            <tr class="transition-colors duration-200 hover:bg-gray-50 dark:hover:bg-gray-700/50" :class="selected.includes(@js($student->uuid)) && '!bg-red-50/70 dark:!bg-red-900/15'">
+                            <tr class="transition-colors duration-200 hover:bg-gray-50 dark:hover:bg-gray-700/50" :class="selected.includes(@js($student->uuid)) && '!bg-blue-50/70 dark:!bg-blue-900/15'">
                                 <td class="w-10 py-3 pl-6 pr-0">
                                     <input
                                         type="checkbox"
