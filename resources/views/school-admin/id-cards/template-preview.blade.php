@@ -47,15 +47,51 @@
             @endunless
         </div>
 
-        {{-- Front and back at twice actual size, which is the smallest at
-             which the 5.5px detail text can be read on screen. --}}
-        <div class="overflow-x-auto rounded-[10px] bg-gray-100 p-6 dark:bg-gray-900">
-            <div class="flex flex-wrap justify-center gap-10">
+        @php
+            // A card is 53.98 x 85.6mm, 204 x 323.5px at actual size, on its side when landscape.
+            $landscape = $template?->orientation === \App\Enums\IdCardOrientation::Landscape;
+            [$cardW, $cardH] = $landscape ? [323.5, 204] : [204, 323.5];
+        @endphp
+
+        {{-- Front and back at up to twice actual size, the
+             smallest at which the 5.5px detail text reads well on a computer.
+             On a phone one face shows at a time (Front / Back), scaled down to
+             fit the screen's width and about half its height, so the whole
+             card shows at once, nothing is cut off at the sides, and it does
+             not fill the screen. --}}
+        <div
+            class="rounded-[10px] bg-gray-100 p-3 sm:p-6 dark:bg-gray-900"
+            data-id-card-template-preview
+            x-data="{
+                scale: 2,
+                phone: false,
+                side: 'front',
+                w: {{ $cardW }},
+                h: {{ $cardH }},
+                fit() {
+                    this.phone = window.innerWidth < 640;
+                    const width = this.$el.clientWidth - (this.phone ? 24 : 48);
+                    const height = window.innerHeight * (this.phone ? 0.5 : 0.75);
+                    this.scale = Math.max(0.8, Math.min(2, width / this.w, height / this.h));
+                },
+            }"
+            x-init="fit()"
+            @resize.window.debounce.100ms="fit()"
+        >
+            <div x-cloak x-show="phone" class="mb-3 flex justify-center" data-id-card-sides>
+                <div class="inline-flex rounded-[8px] border border-gray-200 bg-white p-1 dark:border-gray-700 dark:bg-gray-800">
+                    @foreach (['front' => 'Front', 'back' => 'Back'] as $value => $label)
+                        <button type="button" @click="side = '{{ $value }}'" :class="side === '{{ $value }}' ? 'bg-primary-600 text-white' : 'text-gray-600 dark:text-gray-300'" class="rounded-[6px] px-5 py-1.5 text-xs font-semibold transition-colors duration-200">{{ $label }}</button>
+                    @endforeach
+                </div>
+            </div>
+
+            <div class="flex flex-wrap justify-center gap-6 sm:gap-10">
                 @foreach ([['Front', 'school-admin.id-cards._card'], ['Back', 'school-admin.id-cards._card_back']] as [$face, $partial])
-                    <div class="text-center">
-                        <p class="mb-2 text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ $face }}</p>
-                        <div style="width: 409px; height: 648px;">
-                            <div style="transform: scale(2); transform-origin: top left;">
+                    <div class="text-center" x-show="! phone || side === '{{ strtolower($face) }}'">
+                        <p class="mb-2 text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400" x-show="! phone">{{ $face }}</p>
+                        <div class="relative mx-auto overflow-hidden rounded-[6px] shadow-sm" style="width: {{ $cardW * 2 }}px; height: {{ $cardH * 2 }}px;" :style="`width: ${w * scale}px; height: ${h * scale}px`">
+                            <div class="absolute left-0 top-0" style="width: {{ $cardW }}px; transform: scale(2); transform-origin: top left;" :style="`width: ${w}px; transform: scale(${scale}); transform-origin: top left`">
                                 @include($partial, ['card' => $card])
                             </div>
                         </div>

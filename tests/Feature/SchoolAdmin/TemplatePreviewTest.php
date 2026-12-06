@@ -139,3 +139,17 @@ test('both cards carry the school\'s own logo watermark', function () {
             ->and($markup)->toContain('opacity: 0.0');
     }
 });
+
+test('on a phone the ID card preview fits the screen, one face at a time', function () {
+    $html = $this->actingAs($this->admin)
+        ->get(route('id-cards.template-preview'))
+        ->assertOk()
+        ->getContent();
+
+    // Scaled to the space it has rather than a fixed twice-size card that
+    // overflowed a phone and was cut off at the left.
+    expect($html)->toContain('data-id-card-template-preview')
+        ->and($html)->toContain('width / this.w, height / this.h')
+        ->and($html)->toContain('data-id-card-sides')
+        ->and($html)->not->toContain('overflow-x-auto rounded-[10px] bg-gray-100');
+});
