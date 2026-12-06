@@ -235,7 +235,8 @@ test('a wizard that lost its details is sent back to the start, not to the datab
 });
 
 test('a very long school name still produces a reference that fits', function () {
-    $user = registeringSchoolAdmin(str_repeat('Greenfield International ', 10).'Academy');
+    // As long as a school's name can be (255 characters, the column's size).
+    $user = registeringSchoolAdmin(mb_substr(str_repeat('Greenfield International ', 10).'Academy', 0, 255));
     walkToReview($this, $user);
 
     $this->actingAs($user)->post(route('subscriptions.review.store'))->assertSessionHasNoErrors();

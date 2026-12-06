@@ -95,22 +95,44 @@ class AuditLog extends Model
 
     public static function record(string $action, string $description, ?Model $subject = null, ?string $actorName = null): self
     {
-        $user = $actorName === null ? Auth::user() : null;
+        $actor = $actorName === null ? Auth::user() : null;
+
+        // user_id points at the users table. Signed in to the staff, student
+        // or parent portal, Auth::user() is a Staff, Student or Guardian, whose
+        // id is not a users row: stored as user_id it either broke the save
+        // (the foreign key, on MySQL) or named an unrelated School Admin as
+        // the one who did it. Only a users-table account goes in user_id;
+        // everyone else is named in user_name.
+        $user = $actor instanceof User ? $actor : null;
 
         if (in_array($action, self::SENSITIVE, true)) {
-            app(SecurityMonitor::class)->record(request(), 'sensitive.change', SecurityEvent::MEDIUM, $description, ['action' => $action], $user instanceof Model ? $user : null, 'web');
+            app(SecurityMonitor::class)->record(request(), 'sensitive.change', SecurityEvent::MEDIUM, $description, ['action' => $action], $actor instanceof Model ? $actor : null, 'web');
         }
 
         return self::create([
             'school_id' => self::resolveSchoolId($subject),
             'user_id' => $user?->id,
-            'user_name' => $actorName ?? $user?->name ?? 'System',
+            'user_name' => $actorName ?? self::nameOf($actor) ?? 'System',
             'action' => $action,
             'description' => $description,
             'subject_type' => $subject?->getMorphClass(),
             'subject_id' => $subject?->getKey(),
             'ip_address' => Request::ip(),
         ]);
+    }
+
+    /** The name of whoever is signed in, on any portal. */
+    private static function nameOf(mixed $actor): ?string
+    {
+        if (! $actor instanceof Model) {
+            return null;
+        }
+
+        $name = $actor instanceof User || $actor instanceof Guardian
+            ? $actor->name
+            : trim(($actor->first_name ?? '').' '.($actor->last_name ?? ''));
+
+        return filled($name) ? $name : null;
     }
 
     /**
