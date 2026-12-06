@@ -212,6 +212,7 @@ Route::name('academics.')->group(function () {
         // Arms: split a class into JSS 1A, 1B, 1C, 1D, and add another arm.
         Route::post(R::uri('academics.classes.arms').'/{class}', [AcademicController::class, 'storeArms'])->name('arms');
         Route::post(R::uri('academics.classes.add-arm').'/{class}', [AcademicController::class, 'storeArm'])->name('add-arm');
+        Route::put(R::uri('academics.classes.arm-names'), [AcademicController::class, 'updateArmNames'])->name('arm-names');
     });
 
     Route::name('terms.')->group(function () {

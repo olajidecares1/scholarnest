@@ -42,11 +42,19 @@
         class="space-y-8"
         x-data="{
             addLevelOpen: false,
-            {{-- The class (or whole level) being split into arms. --}}
+            {{-- The class (or whole level) being split into arms, and the
+                 arms' names: the school's own (or A, B, C, D), editable. --}}
             arms: null,
-            armCount: 4,
-            letters() { return Array.from({ length: Math.max(2, Math.min(12, this.armCount || 0)) }, (_, i) => String.fromCharCode(65 + i)) },
-            armName(base, letter) { return /\d$/.test(base) ? base + letter : base + ' ' + letter },
+            suggested: @js($armNames),
+            names: [],
+            remember: false,
+            openArms(details) { this.arms = details; this.names = this.suggested.slice(0, 4); this.remember = false },
+            setCount(count) {
+                count = Math.max(2, Math.min({{ \App\Services\ClassArms::MAX_ARMS }}, parseInt(count) || 2));
+                while (this.names.length < count) { this.names.push(this.suggested[this.names.length] ?? String.fromCharCode(65 + this.names.length)) }
+                this.names = this.names.slice(0, count);
+            },
+            armName(base, arm) { arm = (arm || '').trim(); return /^[A-Za-z0-9]$/.test(arm) && /\d$/.test(base) ? base + arm.toUpperCase() : base + ' ' + (arm.length === 1 ? arm.toUpperCase() : arm) },
         }"
         @keydown.escape.window="arms = null"
     >
@@ -270,6 +278,22 @@
             </form>
         </div>
 
+        {{-- The school's own names for its arms, used whenever it splits a
+             class or adds an arm. Each arm can still be renamed on its own. --}}
+        <div class="rounded-[5px] border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800 lg:rounded-[10px]" data-arm-names-setting>
+            <h2 class="text-sm font-bold text-gray-900 dark:text-white">Class arm names</h2>
+            <small class="field-hint mt-1 block">
+                The names new arms get when you split a class (the <i class="fa-solid fa-layer-group" aria-hidden="true"></i> button on a level, or Arms under a class)
+                or tap Add Arm. Leave it as A, B, C, D, or type your school's own names, separated by commas, e.g. Gold, Diamond, Silver, Ruby.
+                Any arm can still be renamed on its own with its pencil.
+            </small>
+            <form method="POST" action="{{ route('academics.classes.arm-names') }}" class="mt-4 flex flex-wrap items-center gap-2">
+                @csrf @method('PUT')
+                <input type="text" name="arm_names" value="{{ old('arm_names', implode(', ', $ownArmNames)) }}" placeholder="A, B, C, D" maxlength="400" class="min-w-0 flex-1" aria-label="Class arm names">
+                <button type="submit" class="btn rounded-[8px] bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-blue-700"><i class="fa-solid fa-floppy-disk btn-icon" aria-hidden="true"></i> Save</button>
+            </form>
+        </div>
+
         @forelse ($levels as $level)
             @php
                 $icon = $levelIcon($level->name);
@@ -305,7 +329,7 @@
                         @if ($unsplit->isNotEmpty())
                             <button
                                 type="button"
-                                @click="arms = { action: @js(route('academics.classes.arms', $unsplit->first())), name: @js($level->name), whole: true, classes: @js($unsplit->pluck('name')->values()) }; armCount = 4"
+                                @click="openArms({ action: @js(route('academics.classes.arms', $unsplit->first())), name: @js($level->name), whole: true, classes: @js($unsplit->pluck('name')->values()) })"
                                 class="icon-btn"
                                 data-tooltip="Add arms (A, B, C, D) to every class in {{ $level->name }}"
                                 aria-label="Add arms to every class in {{ $level->name }}"
@@ -359,27 +383,40 @@
                 </h3>
                 <small class="field-hint mt-1 block">
                     Each arm becomes a class of its own: its own students, class teacher, subjects and results. The students, teacher and subjects
-                    <span x-text="arms?.whole ? 'each class has now' : arms?.name + ' has now'"></span> go to arm A, and you move students to the other arms from the Students list.
-                    You can rename any arm to your own name afterwards.
+                    <span x-text="arms?.whole ? 'each class has now' : arms?.name + ' has now'"></span> go to the first arm, and you move students to the other arms from the Students list.
+                    Any arm can be renamed later with its pencil.
                 </small>
                 <form method="POST" :action="arms?.action" class="mt-4 space-y-3">
                     @csrf
                     <input type="hidden" name="whole_level" :value="arms?.whole ? 1 : 0">
                     <div>
                         <label for="arm-count" class="field-label">How many arms?</label>
-                        <input id="arm-count" type="number" name="arms" min="2" max="{{ \App\Services\ClassArms::MAX_ARMS }}" x-model.number="armCount" required class="mt-1.5 w-28">
+                        <input id="arm-count" type="number" min="2" max="{{ \App\Services\ClassArms::MAX_ARMS }}" :value="names.length" @input="setCount($event.target.value)" required class="mt-1.5 w-28">
+                    </div>
+                    <div>
+                        <p class="field-label">Arm names</p>
+                        <small class="field-hint mt-0.5 block">A, B, C, D, or your school's own, such as Gold, Diamond, Silver.</small>
+                        <div class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3" data-arm-names>
+                            <template x-for="(name, i) in names" :key="i">
+                                <input type="text" name="names[]" x-model="names[i]" maxlength="30" required class="w-full text-center" :aria-label="'Name of arm ' + (i + 1)">
+                            </template>
+                        </div>
                     </div>
                     <div class="rounded-[8px] bg-gray-50 p-3 dark:bg-gray-900/40">
                         <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">You will have</p>
                         <template x-for="base in (arms?.whole ? arms.classes : [arms?.name]).slice(0, 4)" :key="base">
                             <p class="mt-1 text-sm text-gray-800 dark:text-gray-200">
-                                <template x-for="letter in letters()" :key="letter">
-                                    <span class="mr-1 inline-block rounded-[6px] bg-white px-1.5 py-0.5 text-xs font-semibold ring-1 ring-gray-200 dark:bg-gray-800 dark:ring-gray-700" x-text="armName(base, letter)"></span>
+                                <template x-for="(name, i) in names" :key="i">
+                                    <span class="mr-1 inline-block rounded-[6px] bg-white px-1.5 py-0.5 text-xs font-semibold ring-1 ring-gray-200 dark:bg-gray-800 dark:ring-gray-700" x-text="armName(base, name)"></span>
                                 </template>
                             </p>
                         </template>
                         <p class="mt-1 text-[11px] font-semibold text-gray-500 dark:text-gray-400" x-show="arms?.whole && arms.classes.length > 4" x-text="'... and the same for ' + (arms?.classes.length - 4) + ' more'"></p>
                     </div>
+                    <label class="flex items-start gap-2 text-sm text-gray-700 dark:text-gray-200">
+                        <input type="checkbox" name="remember" value="1" x-model="remember" class="mt-0.5 w-4 text-blue-600">
+                        <span>Use these names for every class I split from now on</span>
+                    </label>
                     <div class="flex justify-end gap-2">
                         <button type="button" @click="arms = null" class="btn rounded-[8px] border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 dark:border-gray-600 dark:text-gray-200"><i class="fa-solid fa-xmark btn-icon" aria-hidden="true"></i> Cancel</button>
                         <button type="submit" class="btn rounded-[8px] bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"><i class="fa-solid fa-layer-group btn-icon" aria-hidden="true"></i> Create arms</button>

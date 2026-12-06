@@ -49,6 +49,8 @@ class AcademicController extends Controller
             'termOptions' => ExamTerm::cases(),
             'cumulativeSchool' => $school,
             'cumulativeBasisOptions' => CumulativeAverageBasis::cases(),
+            'armNames' => ClassArms::labelsFor($school),
+            'ownArmNames' => $school->default_arm_names ?? [],
         ]);
     }
 
@@ -308,10 +310,21 @@ class AcademicController extends Controller
     {
         $this->authorizeClass($class);
 
-        $validated = $request->validate([
-            'arms' => ['required', 'integer', 'min:2', 'max:'.ClassArms::MAX_ARMS],
+        $request->validate([
+            'names' => ['required', 'array', 'min:2', 'max:'.ClassArms::MAX_ARMS],
+            'names.*' => ['required', 'string', 'max:30'],
             'whole_level' => ['nullable', 'boolean'],
+            'remember' => ['nullable', 'boolean'],
+        ], [
+            'names.min' => 'A class needs at least 2 arms.',
+            'names.*.required' => 'Give every arm a name, e.g. A or Gold.',
         ]);
+
+        try {
+            $labels = ClassArms::cleanLabels($request->input('names'));
+        } catch (InvalidArgumentException $e) {
+            return back()->withErrors(['arms' => $e->getMessage()]);
+        }
 
         $classes = $request->boolean('whole_level')
             ? $class->academicLevel->classes()->whereNull('arm_of')->get()
@@ -320,10 +333,10 @@ class AcademicController extends Controller
         $split = [];
 
         try {
-            DB::transaction(function () use ($classes, $validated, &$split) {
+            DB::transaction(function () use ($classes, $labels, &$split) {
                 foreach ($classes as $each) {
                     if (! $each->isArm()) {
-                        ClassArms::split($each, (int) $validated['arms']);
+                        ClassArms::split($each, $labels);
                         $split[] = $each->arm_of;
                     }
                 }
@@ -332,14 +345,49 @@ class AcademicController extends Controller
             return back()->withErrors(['arms' => $e->getMessage()]);
         }
 
-        $letters = implode(', ', ClassArms::defaultLabels((int) $validated['arms']));
+        if ($request->boolean('remember')) {
+            $class->school->update(['default_arm_names' => $labels]);
+        }
 
         return back()->with('status', sprintf(
-            '%s now %s arms %s. Its students, teacher and subjects are in arm A: move students to their arms from the Students list, and rename any arm to your own name.',
+            '%s now %s arms %s. Its students, teacher and subjects are in arm %s: move students to their arms from the Students list.',
             implode(', ', $split),
             count($split) === 1 ? 'has' : 'each have',
-            $letters,
+            implode(', ', $labels),
+            $labels[0],
         ));
+    }
+
+    /**
+     * The school's own arm names (Gold, Diamond, Silver), offered every time
+     * it splits a class or adds an arm. Empty goes back to A, B, C, D.
+     */
+    public function updateArmNames(Request $request): RedirectResponse
+    {
+        $school = $request->user()->school;
+        $request->validate(['arm_names' => ['nullable', 'string', 'max:400']]);
+
+        $names = collect(preg_split('/[,\n]+/', (string) $request->input('arm_names')))
+            ->map(fn ($name) => trim($name))
+            ->filter()
+            ->values()
+            ->all();
+
+        if ($names === []) {
+            $school->update(['default_arm_names' => null]);
+
+            return back()->with('status', 'New arms will be named A, B, C, D.');
+        }
+
+        try {
+            $names = ClassArms::cleanLabels($names);
+        } catch (InvalidArgumentException $e) {
+            return back()->withErrors(['arm_names' => $e->getMessage()]);
+        }
+
+        $school->update(['default_arm_names' => $names]);
+
+        return back()->with('status', 'New arms will be named '.implode(', ', $names).'.');
     }
 
     /** One more arm for a class that already has arms. */

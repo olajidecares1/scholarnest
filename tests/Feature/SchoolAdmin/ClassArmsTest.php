@@ -45,7 +45,7 @@ test('splitting a class gives arms A to D, and arm A keeps its students, teacher
     $subjects = SubjectOffering::where('school_id', $this->school->id)->where('class_name', 'JSS 1')->count();
 
     $this->actingAs($this->admin)
-        ->post(route('academics.classes.arms', $this->jss1), ['arms' => 4])
+        ->post(route('academics.classes.arms', $this->jss1), ['names' => ['A', 'B', 'C', 'D']])
         ->assertRedirect()
         ->assertSessionHas('status');
 
@@ -69,7 +69,7 @@ test('every class in a level, Science, Commercial and Art included, can be split
     }
 
     $this->actingAs($this->admin)
-        ->post(route('academics.classes.arms', $sss->classes()->first()), ['arms' => 2, 'whole_level' => 1])
+        ->post(route('academics.classes.arms', $sss->classes()->first()), ['names' => ['A', 'B'], 'whole_level' => 1])
         ->assertRedirect();
 
     expect($sss->classes()->orderBy('name')->pluck('name')->all())
@@ -82,7 +82,7 @@ test('nursery, creche and reception classes take arms too', function () {
     $creche = SchoolClass::factory()->create(['school_id' => $this->school->id, 'academic_level_id' => $early->id, 'name' => 'Creche']);
     $nursery = SchoolClass::factory()->create(['school_id' => $this->school->id, 'academic_level_id' => $early->id, 'name' => 'Nursery 1']);
 
-    $this->actingAs($this->admin)->post(route('academics.classes.arms', $creche), ['arms' => 4, 'whole_level' => 1]);
+    $this->actingAs($this->admin)->post(route('academics.classes.arms', $creche), ['names' => ['A', 'B', 'C', 'D'], 'whole_level' => 1]);
 
     expect($early->classes()->orderBy('name')->pluck('name')->all())->toBe([
         'Creche A', 'Creche B', 'Creche C', 'Creche D', 'Nursery 1A', 'Nursery 1B', 'Nursery 1C', 'Nursery 1D',
@@ -208,7 +208,7 @@ test('another school\'s class cannot be split', function () {
     $theirs = SchoolClass::factory()->create(['school_id' => $other->id, 'name' => 'JSS 1']);
 
     $this->actingAs($this->admin)
-        ->post(route('academics.classes.arms', $theirs), ['arms' => 4])
+        ->post(route('academics.classes.arms', $theirs), ['names' => ['A', 'B', 'C', 'D']])
         ->assertForbidden();
 
     expect($theirs->refresh()->name)->toBe('JSS 1');
@@ -226,3 +226,49 @@ test('the academics page shows arms together and offers to split a class', funct
         ->assertSee('Add Arm')
         ->assertSee('data-arms-modal', false);
 });
+
+test('a school names its arms its own way when splitting, and can keep those names for next time', function () {
+    $this->actingAs($this->admin)
+        ->post(route('academics.classes.arms', $this->jss1), ['names' => ['Gold', 'Diamond', 'Silver'], 'remember' => 1])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    expect($this->school->schoolClasses()->orderBy('id')->pluck('name')->all())->toBe(['JSS 1 Gold', 'JSS 1 Diamond', 'JSS 1 Silver'])
+        ->and($this->school->refresh()->default_arm_names)->toBe(['Gold', 'Diamond', 'Silver']);
+
+    // The next class split, and the next arm added, use them.
+    $jss2 = SchoolClass::factory()->create(['school_id' => $this->school->id, 'academic_level_id' => $this->level->id, 'name' => 'JSS 2']);
+    ClassArms::split($jss2, 2);
+    expect($this->school->schoolClasses()->where('arm_of', 'JSS 2')->orderBy('id')->pluck('name')->all())->toBe(['JSS 2 Gold', 'JSS 2 Diamond']);
+
+    $this->actingAs($this->admin)->post(route('academics.classes.add-arm', $jss2->refresh()));
+    expect($this->school->schoolClasses()->where('arm_of', 'JSS 2')->pluck('name')->all())->toContain('JSS 2 Silver');
+});
+
+test('the school\'s usual arm names can be set on their own, and cleared back to A, B, C, D', function () {
+    $this->actingAs($this->admin)
+        ->put(route('academics.classes.arm-names'), ['arm_names' => 'Ruby,  Pearl , Emerald'])
+        ->assertSessionHasNoErrors();
+
+    expect($this->school->refresh()->default_arm_names)->toBe(['Ruby', 'Pearl', 'Emerald'])
+        ->and(ClassArms::labelsFor($this->school, 5))->toBe(['Ruby', 'Pearl', 'Emerald', 'A', 'B']);
+
+    $this->actingAs($this->admin)->get(route('academics.index'))->assertOk()->assertSee('Ruby, Pearl, Emerald');
+
+    $this->actingAs($this->admin)->put(route('academics.classes.arm-names'), ['arm_names' => '']);
+    expect($this->school->refresh()->default_arm_names)->toBeNull()
+        ->and(ClassArms::labelsFor($this->school, 4))->toBe(['A', 'B', 'C', 'D']);
+});
+
+test('arm names must be real names and different from each other', function (array $names) {
+    $this->actingAs($this->admin)
+        ->post(route('academics.classes.arms', $this->jss1), ['names' => $names])
+        ->assertSessionHasErrors();
+
+    expect($this->jss1->refresh()->name)->toBe('JSS 1');
+})->with([
+    'repeated' => [['Gold', 'gold']],
+    'blank' => [['A', '']],
+    'just one' => [['A']],
+    'markup' => [['A', '<b>B</b>']],
+]);

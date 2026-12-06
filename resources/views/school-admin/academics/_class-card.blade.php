@@ -16,7 +16,7 @@
                     <span class="text-gray-300 dark:text-gray-600" aria-hidden="true">&middot;</span>
                     <button
                         type="button"
-                        @click="arms = { action: @js(route('academics.classes.arms', $class)), name: @js($class->name), whole: false }; armCount = 4"
+                        @click="openArms({ action: @js(route('academics.classes.arms', $class)), name: @js($class->name), whole: false })"
                         class="text-indigo-600 hover:text-indigo-700 dark:text-indigo-400"
                         data-split-arms
                     >Arms</button>
